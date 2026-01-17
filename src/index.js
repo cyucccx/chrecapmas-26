@@ -56,7 +56,7 @@ async function handleEvent(event) {
   if (userId !== adminId) {
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: '施工中⋯⋯敬請期待'
+      text: '🚧 施工中 🚧 \n敬請期待！'
     });
   }
 
@@ -72,7 +72,7 @@ async function handleEvent(event) {
   // 7. Reply to LINE
   return client.replyMessage(replyToken, {
     type: 'text',
-    text: `🔥 Node.js 後端回報：\n已將「${userMsg}」存入 Firebase！`
+    text: `已將「${userMsg}」存入 Firebase！`
   });
 }
 
