@@ -141,9 +141,12 @@ async function handleEvent(event) {
           items: [
             { type: 'action', action: { type: 'message', label: '早餐', text: '早餐' } },
             { type: 'action', action: { type: 'message', label: '午餐', text: '午餐' } },
+            { type: 'action', action: { type: 'message', label: '咖啡廳', text: '咖啡廳' } },
             { type: 'action', action: { type: 'message', label: '晚餐', text: '晚餐' } },
+            { type: 'action', action: { type: 'message', label: '宵夜', text: '宵夜' } },
+            { type: 'action', action: { type: 'message', label: '住宿舍', text: '住宿舍' } },
             { type: 'action', action: { type: 'message', label: '其他', text: '其他' } },
-            { type: 'action', action: { type: 'message', label: '❌ 取消', text: '取消' } }
+            { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
           ]
         }
       });
@@ -182,13 +185,20 @@ async function handleEvent(event) {
     state.step = 'DETAILS';
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: `🍽️ 類別：${state.data.type}\n\n📝 做了什麼？(例如：吃海底撈、看電影)`
+      text: `🍽️ 類別：${state.data.type}\n\n📝 做了什麼？(例如：吃海底撈、看電影)\n\n如不需要可按「略過」直接完成。`,
+      quickReply: {
+        items: [
+          { type: 'action', action: { type: 'message', label: '略過', text: '#skip' } },
+          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+        ]
+      }
     });
   }
 
   // 4. HANDLE DETAILS INPUT & SAVE
   if (state.step === 'DETAILS') {
-    state.data.details = userMsg;
+    if (userMsg === '#skip') state.data.details = '';
+    else state.data.details = userMsg;
 
     // Save to Firestore
     await createMeetup({
