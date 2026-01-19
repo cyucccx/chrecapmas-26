@@ -4,6 +4,27 @@ const { getTopFriends, createMeetup } = require('../services/meetup');
 
 // State management: userId -> { step: 'DATE'|'PEOPLE'|'DETAILS', data: {...} }
 const userState = {};
+const DEFAULT_TIME_ZONE = process.env.TIME_ZONE || 'Asia/Taipei';
+
+function formatDateInTimeZone(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+function getDateStrInTimeZone(offsetDays = 0, timeZone = DEFAULT_TIME_ZONE) {
+  const now = new Date();
+  const todayStr = formatDateInTimeZone(now, timeZone);
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d));
+  utcDate.setUTCDate(utcDate.getUTCDate() + offsetDays);
+  return formatDateInTimeZone(utcDate, timeZone);
+}
 
 async function handleEvent(event) {
   if (event.type !== 'message' || event.message.type !== 'text') {
@@ -72,11 +93,9 @@ async function handleEvent(event) {
   // 1. HANDLE DATE INPUT
   if (state.step === 'DATE') {
     let dateStr = userMsg;
-    if (userMsg === '#today') dateStr = new Date().toISOString().split('T')[0];
+    if (userMsg === '#today') dateStr = getDateStrInTimeZone(0);
     else if (userMsg === '#yesterday') {
-        const d = new Date();
-        d.setDate(d.getDate() - 1);
-        dateStr = d.toISOString().split('T')[0];
+        dateStr = getDateStrInTimeZone(-1);
     }
     
     // Validate Date (simple regex)
