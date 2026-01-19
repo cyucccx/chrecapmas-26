@@ -27,30 +27,30 @@ async function handleEvent(event) {
 
 
   // 0. START COMMAND
-  if (userMsg === '紀錄' || userMsg === 'record') {
+  if (userMsg === '#record') {
     userState[userId] = { step: 'DATE', data: {} };
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: '📅 請輸入日期？\n(可以直接輸入 "今天", "昨天" 或 "YYYY-MM-DD")',
+      text: '📅 請輸入日期？\n(可以直接輸入 "YYYY-MM-DD")',
       quickReply: {
         items: [
-          { type: 'action', action: { type: 'message', label: '今天', text: '今天' } },
-          { type: 'action', action: { type: 'message', label: '昨天', text: '昨天' } },
-          { type: 'action', action: { type: 'message', label: '❌ 取消', text: '取消' } }
+          { type: 'action', action: { type: 'message', label: 'Today', text: '#today' } },
+          { type: 'action', action: { type: 'message', label: 'Yesterday', text: '#yesterday' } },
+          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
         ]
       }
     });
   }
 
   // 0. RESET COMMAND
-  if (userMsg === '取消' || userMsg === 'cancel') {
+  if (userMsg === '#cancel') {
     delete userState[userId];
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: '❌ 已取消操作。',
+      text: 'Cancelled.',
       quickReply: {
         items: [
-          { type: 'action', action: { type: 'message', label: '紀錄', text: '紀錄' } }
+          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
         ]
       }
     });
@@ -60,10 +60,10 @@ async function handleEvent(event) {
   if (!state) {
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: '想紀錄新的見面嗎？請點選下方按鈕 👇',
+      text: 'Want to record a new meetup? Please click the button below.',
       quickReply: {
         items: [
-          { type: 'action', action: { type: 'message', label: '紀錄', text: '紀錄' } }
+          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
         ]
       }
     });
@@ -72,8 +72,8 @@ async function handleEvent(event) {
   // 1. HANDLE DATE INPUT
   if (state.step === 'DATE') {
     let dateStr = userMsg;
-    if (userMsg === '今天') dateStr = new Date().toISOString().split('T')[0];
-    else if (userMsg === '昨天') {
+    if (userMsg === '#today') dateStr = new Date().toISOString().split('T')[0];
+    else if (userMsg === '#yesterday') {
         const d = new Date();
         d.setDate(d.getDate() - 1);
         dateStr = d.toISOString().split('T')[0];
@@ -94,11 +94,11 @@ async function handleEvent(event) {
     }));
     // Add "Done" button at the beginning or end
     quickReplyItems.unshift({
-        type: 'action', action: { type: 'message', label: '✅ 完成', text: '完成' }
+        type: 'action', action: { type: 'message', label: 'Finish', text: '#finish' }
     });
     // Add "Cancel" button
     quickReplyItems.push({
-        type: 'action', action: { type: 'message', label: '❌ 取消', text: '取消' }
+        type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' }
     });
 
     return client.replyMessage(replyToken, {
@@ -110,14 +110,23 @@ async function handleEvent(event) {
 
   // 2. HANDLE PEOPLE INPUT (LOOP)
   if (state.step === 'PEOPLE') {
-    if (userMsg === '完成') {
+    if (userMsg === '#finish') {
       if (state.data.participants.length === 0) {
         return client.replyMessage(replyToken, { type: 'text', text: '⚠️ 請至少輸入一位朋友的名字！' });
       }
-      state.step = 'DETAILS';
+      state.step = 'TYPE';
       return client.replyMessage(replyToken, {
         type: 'text',
-        text: `👥 已紀錄：${state.data.participants.join(', ')}\n\n📝 做了什麼？(例如：吃瓦城、看電影)`
+        text: `👥 已紀錄：${state.data.participants.join(', ')}\n\n🍽️ 是哪一餐？`,
+        quickReply: {
+          items: [
+            { type: 'action', action: { type: 'message', label: '早餐', text: '早餐' } },
+            { type: 'action', action: { type: 'message', label: '午餐', text: '午餐' } },
+            { type: 'action', action: { type: 'message', label: '晚餐', text: '晚餐' } },
+            { type: 'action', action: { type: 'message', label: '其他', text: '其他' } },
+            { type: 'action', action: { type: 'message', label: '❌ 取消', text: '取消' } }
+          ]
+        }
       });
     }
 
@@ -134,11 +143,11 @@ async function handleEvent(event) {
       type: 'action', action: { type: 'message', label: name, text: name }
     }));
     quickReplyItems.unshift({
-        type: 'action', action: { type: 'message', label: '✅ 完成', text: '完成' }
+        type: 'action', action: { type: 'message', label: 'Finish', text: '#finish' }
     });
     // Add "Cancel" button
     quickReplyItems.push({
-        type: 'action', action: { type: 'message', label: '❌ 取消', text: '取消' }
+        type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' }
     });
 
     return client.replyMessage(replyToken, {
@@ -148,14 +157,23 @@ async function handleEvent(event) {
     });
   }
 
-  // 3. HANDLE DETAILS INPUT & SAVE
+  // 3. HANDLE TYPE INPUT
+  if (state.step === 'TYPE') {
+    state.data.type = userMsg;
+    state.step = 'DETAILS';
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: `🍽️ 類別：${state.data.type}\n\n📝 做了什麼？(例如：吃海底撈、看電影)`
+    });
+  }
+
+  // 4. HANDLE DETAILS INPUT & SAVE
   if (state.step === 'DETAILS') {
     state.data.details = userMsg;
 
     // Save to Firestore
     await createMeetup({
-      userId: userId,
-      type: "見面",
+      type: state.data.type,
       participants: state.data.participants,
       details: state.data.details,
       date: state.data.date
@@ -166,7 +184,12 @@ async function handleEvent(event) {
 
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: `🎉 **紀錄成功！**\n\n📅 日期：${state.data.date}\n👥 人物：${state.data.participants.join(', ')}\n📝 內容：${state.data.details}`
+      text: `🎉 **紀錄成功！**\n\n📅 日期：${state.data.date}\n👥 人物：${state.data.participants.join(', ')}\n🍽️ 類別：${state.data.type}\n📝 內容：${state.data.details}`,
+      quickReply: {
+        items: [
+          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
+        ]
+      }
     });
   }
 }
