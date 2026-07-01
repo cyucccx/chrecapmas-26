@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
+    "sync:visibility": "node src/scripts/syncVisibleToEmails.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
