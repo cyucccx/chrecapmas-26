@@ -1,4 +1,4 @@
-import { LogIn } from 'lucide-react'
+import { LogIn, LogOut } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
 import { useRecapData } from './hooks/useRecapData'
 import RecapContainer from './components/RecapContainer'
@@ -11,6 +11,7 @@ function App() {
     error: authError,
     isAuthorized,
     signIn,
+    signOutUser,
   } = useAuth();
   const { data, loading, error } = useRecapData('meetups', {
     enabled: Boolean(user && isAuthorized),
@@ -25,7 +26,7 @@ function App() {
         <section className="auth-panel">
           <p className="auth-kicker">CH Recap</p>
           <h1 className="auth-title">Sign in to view your recap</h1>
-          <p className="auth-copy">使用 Google OAuth 驗證身份後，才會載入 Firebase meetup dataset。</p>
+          <p className="auth-copy">使用 Google 驗證身份後，才會載入 Firebase meetup dataset。</p>
           <button className="auth-button" type="button" onClick={signIn}>
             <LogIn size={20} aria-hidden="true" />
             Continue with Google
@@ -42,7 +43,13 @@ function App() {
         <section className="auth-panel">
           <p className="auth-kicker">Signed in as</p>
           <h1 className="auth-title">{user.email}</h1>
-          <p className="auth-copy">這個帳號目前沒有被允許查看 recap。請把 email 加進 `VITE_ALLOWED_EMAILS`。</p>
+          <p className="auth-copy">
+            {authError || '這個帳號沒有出現在任何 meetup 的可見名單中，因此無法查看 recap。'}
+          </p>
+          <button className="auth-button auth-button--secondary" type="button" onClick={signOutUser}>
+            <LogOut size={20} aria-hidden="true" />
+            Use another account
+          </button>
         </section>
       </main>
     );

@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "build": "npm --prefix web ci && npm --prefix web run build",
+    "lint": "npm --prefix web run lint"
+  },
   "dependencies": {
     "firebase": "^12.12.1"
   }

@@ -99,6 +99,13 @@
   overflow-wrap: anywhere;
 }
 
+.auth-button--secondary {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
 .recap-shell {
   overflow: hidden;
   touch-action: none;

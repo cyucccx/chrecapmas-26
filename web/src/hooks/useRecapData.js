@@ -25,10 +25,15 @@ function getProfileParticipantNames(profile) {
 async function getCurrentParticipantNames(userEmail) {
   if (!userEmail) return [];
 
-  const profileSnapshot = await getDoc(doc(db, 'participantProfiles', userEmail));
-  return profileSnapshot.exists()
-    ? getProfileParticipantNames(profileSnapshot.data())
-    : [];
+  try {
+    const profileSnapshot = await getDoc(doc(db, 'participantProfiles', userEmail));
+    return profileSnapshot.exists()
+      ? getProfileParticipantNames(profileSnapshot.data())
+      : [];
+  } catch (err) {
+    console.warn('Unable to read participant profile. Continuing without self-name filtering.', err);
+    return [];
+  }
 }
 
 function buildMeetupSlides(items, currentParticipantNames = []) {

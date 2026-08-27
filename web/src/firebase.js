@@ -14,7 +14,7 @@ const firebaseConfig = {
 
 export function getFirebaseConfigError() {
   if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'your_api_key') {
-    return 'Missing VITE_FIREBASE_API_KEY in web/.env.';
+    return 'Missing VITE_FIREBASE_API_KEY. Add it to web/.env locally and to Cloudflare Pages environment variables for deployments.';
   }
 
   if (!firebaseConfig.apiKey.startsWith('AIza')) {
@@ -32,12 +32,9 @@ export function getFirebaseConfigError() {
   return null;
 }
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const firebaseConfigError = getFirebaseConfigError();
+const app = firebaseConfigError ? null : initializeApp(firebaseConfig);
 
-// Initialize Firebase Authentication
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-
-// Initialize Cloud Firestore and get a reference to the service
-export const db = getFirestore(app);
+export const auth = app ? getAuth(app) : null;
+export const googleProvider = app ? new GoogleAuthProvider() : null;
+export const db = app ? getFirestore(app) : null;
