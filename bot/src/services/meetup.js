@@ -1,4 +1,5 @@
 const { db, admin } = require('../config/firebase');
+const { getVisibleToEmails } = require('./visibility');
 
 async function getTopFriends() {
   try {
@@ -28,11 +29,58 @@ async function getTopFriends() {
 }
 
 async function createMeetup(data) {
+    const participants = data.participants || [];
+    const visibleToEmails = await getVisibleToEmails(participants);
+
+    if (participants.length > 0 && visibleToEmails.length === 0) {
+      console.warn(`No visibleToEmails match for new meetup: ${participants.join(', ')}`);
+    }
+
     return await db.collection('meetups').add({
         ...data,
+        visibleToEmails,
+        photos: [],
+        photoIds: [],
+        photoCount: 0,
         timestamp: admin.firestore.FieldValue.serverTimestamp(),
         created_at: new Date().toISOString()
     });
 }
 
-module.exports = { getTopFriends, createMeetup };
+async function getRecentMeetups(limit = 10) {
+  const snapshot = await db.collection('meetups')
+    .orderBy('timestamp', 'desc')
+    .limit(limit)
+    .get();
+
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data()
+  }));
+}
+
+async function addPhotoToMeetup(meetupId, photo) {
+  const meetupPhoto = {
+    id: photo.id,
+    bucket: photo.bucket,
+    storagePath: photo.storagePath,
+    downloadUrl: photo.downloadUrl,
+    contentType: photo.contentType
+  };
+
+  await db.collection('meetups').doc(meetupId).update({
+    photos: admin.firestore.FieldValue.arrayUnion(meetupPhoto),
+    photoIds: admin.firestore.FieldValue.arrayUnion(photo.id),
+    photoCount: admin.firestore.FieldValue.increment(1),
+    updated_at: new Date().toISOString()
+  });
+
+  await db.collection('linePhotos').doc(photo.id).update({
+    meetupId,
+    attached_at: new Date().toISOString()
+  });
+
+  return meetupPhoto;
+}
+
+module.exports = { getTopFriends, createMeetup, getRecentMeetups, addPhotoToMeetup };

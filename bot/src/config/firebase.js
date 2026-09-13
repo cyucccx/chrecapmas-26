@@ -39,10 +39,14 @@ function loadServiceAccount() {
 
 if (!admin.apps.length) {
   admin.initializeApp({
-    credential: admin.credential.cert(loadServiceAccount())
+    credential: admin.credential.cert(loadServiceAccount()),
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET
   });
 }
 
 const db = admin.firestore();
+const bucket = process.env.FIREBASE_STORAGE_BUCKET
+  ? admin.storage().bucket(process.env.FIREBASE_STORAGE_BUCKET)
+  : null;
 
-module.exports = { admin, db };
+module.exports = { admin, db, bucket };

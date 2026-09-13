@@ -1,8 +1,8 @@
 const { client } = require('../config/line');
-const { db } = require('../config/firebase');
-const { getTopFriends, createMeetup } = require('../services/meetup');
+const { getTopFriends, createMeetup, getRecentMeetups, addPhotoToMeetup } = require('../services/meetup');
+const { saveLineImage } = require('../services/photo');
 
-// State management: userId -> { step: 'DATE'|'PEOPLE'|'DETAILS', data: {...} }
+// State management: userId -> { step: 'DATE'|'PEOPLE'|'TYPE'|'DETAILS'|'PHOTOS', data: {...} }
 const userState = {};
 const DEFAULT_TIME_ZONE = process.env.TIME_ZONE || 'Asia/Taipei';
 
@@ -26,12 +26,60 @@ function getDateStrInTimeZone(offsetDays = 0, timeZone = DEFAULT_TIME_ZONE) {
   return formatDateInTimeZone(utcDate, timeZone);
 }
 
+function truncateLabel(value, maxLength = 20) {
+  const text = String(value || '').trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function getMeetupLabel(meetup) {
+  const participants = (meetup.participants || [])
+    .slice(0, 2)
+    .join(',');
+  return truncateLabel(`${meetup.date || 'No date'} ${meetup.type || ''} ${participants}`);
+}
+
+function getMainQuickReplyItems() {
+  return [
+    { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } },
+    { type: 'action', action: { type: 'message', label: 'Add Photo', text: '#photo' } }
+  ];
+}
+
+async function replyWithRecentMeetups(replyToken) {
+  const meetups = await getRecentMeetups(10);
+
+  if (meetups.length === 0) {
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: '目前沒有可新增照片的 meetup。',
+      quickReply: { items: getMainQuickReplyItems() }
+    });
+  }
+
+  return client.replyMessage(replyToken, {
+    type: 'text',
+    text: '請選擇要新增照片的 meetup，或輸入 #photo <meetupId>。',
+    quickReply: {
+      items: [
+        ...meetups.map((meetup) => ({
+          type: 'action',
+          action: {
+            type: 'message',
+            label: getMeetupLabel(meetup),
+            text: `#photo:${meetup.id}`
+          }
+        })),
+        { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+      ].slice(0, 13)
+    }
+  });
+}
+
 async function handleEvent(event) {
-  if (event.type !== 'message' || event.message.type !== 'text') {
+  if (event.type !== 'message') {
     return Promise.resolve(null);
   }
 
-  const userMsg = event.message.text.trim();
   const userId = event.source.userId;
   const replyToken = event.replyToken;
 
@@ -42,6 +90,44 @@ async function handleEvent(event) {
       text: '🚧 施工中 🚧 \n敬請期待！'
     });
   }
+
+  if (event.message.type === 'image') {
+    const state = userState[userId];
+    const photo = await saveLineImage({
+      messageId: event.message.id,
+      userId
+    });
+
+    if (state?.step === 'PHOTOS' && state.data.meetupId) {
+      await addPhotoToMeetup(state.data.meetupId, photo);
+      state.data.photos.push(photo);
+
+      return client.replyMessage(replyToken, {
+        type: 'text',
+        text: `照片已加到這次 meetup。\n目前 ${state.data.photos.length} 張。`,
+        quickReply: {
+          items: [
+            { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
+            { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+          ]
+        }
+      });
+    }
+
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: `照片已儲存，但尚未附加到 meetup。\n請先使用 #record 建立 meetup，並在照片步驟傳送圖片。\nStorage path: ${photo.storagePath}`
+    });
+  }
+
+  if (event.message.type !== 'text') {
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: '目前只支援文字與圖片訊息。'
+    });
+  }
+
+  const userMsg = event.message.text.trim();
 
   // --- STATE MACHINE LOGIC ---
   const state = userState[userId];
@@ -63,16 +149,52 @@ async function handleEvent(event) {
     });
   }
 
+  if (userMsg === '#photo' || userMsg === '#addphoto') {
+    return replyWithRecentMeetups(replyToken);
+  }
+
+  if (userMsg.startsWith('#photo:') || userMsg.startsWith('#photo ')) {
+    const meetupId = userMsg.startsWith('#photo:')
+      ? userMsg.slice('#photo:'.length).trim()
+      : userMsg.slice('#photo '.length).trim();
+
+    if (!meetupId) {
+      return replyWithRecentMeetups(replyToken);
+    }
+
+    userState[userId] = {
+      step: 'PHOTOS',
+      data: {
+        meetupId,
+        photos: [],
+        attachingExistingMeetup: true
+      }
+    };
+
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: `請傳要新增到既有 meetup 的照片。\nMeetup ID: ${meetupId}\n完成後按「完成」。`,
+      quickReply: {
+        items: [
+          { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
+          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+        ]
+      }
+    });
+  }
+
   // 0. RESET COMMAND
   if (userMsg === '#cancel') {
+    const cancelText = state?.step === 'PHOTOS'
+      ? `${state.data.attachingExistingMeetup ? '已停止新增照片，既有 meetup 未變更。' : '已停止新增照片，文字紀錄已保留。'}\nMeetup ID: ${state.data.meetupId}`
+      : 'Cancelled.';
+
     delete userState[userId];
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: 'Cancelled.',
+      text: cancelText,
       quickReply: {
-        items: [
-          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
-        ]
+        items: getMainQuickReplyItems()
       }
     });
   }
@@ -83,9 +205,7 @@ async function handleEvent(event) {
       type: 'text',
       text: 'Want to record a new meetup? Please click the button below.',
       quickReply: {
-        items: [
-          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
-        ]
+        items: getMainQuickReplyItems()
       }
     });
   }
@@ -201,22 +321,53 @@ async function handleEvent(event) {
     else state.data.details = userMsg;
 
     // Save to Firestore
-    await createMeetup({
+    const meetupRef = await createMeetup({
       type: state.data.type,
       participants: state.data.participants,
       details: state.data.details,
       date: state.data.date
     });
 
-    // Clear state
-    delete userState[userId];
+    state.data.meetupId = meetupRef.id;
+    state.data.photos = [];
+    state.step = 'PHOTOS';
 
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: `🎉 **紀錄成功！**\n\n📅 日期：${state.data.date}\n👥 人物：${state.data.participants.join(', ')}\n🍽️ 類別：${state.data.type}\n📝 內容：${state.data.details}`,
+      text: `文字資料已紀錄。\n\n📅 日期：${state.data.date}\n👥 人物：${state.data.participants.join(', ')}\n🍽️ 類別：${state.data.type}\n📝 內容：${state.data.details || '略過'}\n\n現在可以傳照片；沒有照片就按「完成」。`,
       quickReply: {
         items: [
-          { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } }
+          { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
+          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+        ]
+      }
+    });
+  }
+
+  // 5. HANDLE PHOTO ATTACHMENT FINISH
+  if (state.step === 'PHOTOS') {
+    if (userMsg === '#done' || userMsg === '#skip' || userMsg === '完成') {
+      const photoCount = state.data.photos?.length || 0;
+      const meetupId = state.data.meetupId;
+
+      delete userState[userId];
+
+      return client.replyMessage(replyToken, {
+        type: 'text',
+        text: `${state.data.attachingExistingMeetup ? '照片新增完成！' : '紀錄完成！'}\nMeetup ID: ${meetupId}\n本次新增照片：${photoCount} 張`,
+        quickReply: {
+          items: getMainQuickReplyItems()
+        }
+      });
+    }
+
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: '請直接傳照片，或按「完成」結束這次紀錄。',
+      quickReply: {
+        items: [
+          { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
+          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
         ]
       }
     });
