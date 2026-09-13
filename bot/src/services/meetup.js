@@ -1,6 +1,26 @@
 const { db, admin } = require('../config/firebase');
 const { getVisibleToEmails } = require('./visibility');
 
+function getPhotoKey(photo) {
+  return photo.messageId || photo.id || photo.storagePath || photo.downloadUrl;
+}
+
+function dedupePhotos(photos) {
+  const photosByKey = new Map();
+
+  photos.forEach((photo) => {
+    const key = getPhotoKey(photo);
+    if (key) {
+      photosByKey.set(key, {
+        ...(photosByKey.get(key) || {}),
+        ...photo
+      });
+    }
+  });
+
+  return Array.from(photosByKey.values());
+}
+
 async function getTopFriends() {
   try {
     const snapshot = await db.collection('meetups')
@@ -62,17 +82,64 @@ async function getRecentMeetups(limit = 10) {
 async function addPhotoToMeetup(meetupId, photo) {
   const meetupPhoto = {
     id: photo.id,
+    messageId: photo.messageId,
     bucket: photo.bucket,
     storagePath: photo.storagePath,
     downloadUrl: photo.downloadUrl,
     contentType: photo.contentType
   };
+  const meetupRef = db.collection('meetups').doc(meetupId);
 
-  await db.collection('meetups').doc(meetupId).update({
-    photos: admin.firestore.FieldValue.arrayUnion(meetupPhoto),
-    photoIds: admin.firestore.FieldValue.arrayUnion(photo.id),
-    photoCount: admin.firestore.FieldValue.increment(1),
-    updated_at: new Date().toISOString()
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(meetupRef);
+
+    if (!snapshot.exists) {
+      throw new Error(`Meetup ${meetupId} does not exist.`);
+    }
+
+    const meetup = snapshot.data();
+    const existingPhotos = Array.isArray(meetup.photos) ? meetup.photos : [];
+    const existingPhotoIds = Array.isArray(meetup.photoIds) ? meetup.photoIds : [];
+    const photoKey = getPhotoKey(meetupPhoto);
+    const hasPhoto = existingPhotos.some((existingPhoto) => (
+      existingPhoto.id === photoKey ||
+      existingPhoto.messageId === photo.messageId ||
+      existingPhoto.storagePath === photo.storagePath
+    )) || existingPhotoIds.includes(photoKey);
+
+    if (hasPhoto) {
+      const photos = dedupePhotos(existingPhotos.map((existingPhoto) => (
+        getPhotoKey(existingPhoto) === photoKey ||
+        existingPhoto.messageId === photo.messageId ||
+        existingPhoto.storagePath === photo.storagePath
+          ? { ...existingPhoto, ...meetupPhoto }
+          : existingPhoto
+      )));
+      const photoIds = Array.from(new Set([
+        ...existingPhotoIds,
+        ...photos.map((existingPhoto) => getPhotoKey(existingPhoto))
+      ].filter(Boolean)));
+
+      transaction.update(meetupRef, {
+        photos,
+        photoIds,
+        photoCount: photos.length,
+        updated_at: new Date().toISOString()
+      });
+      return;
+    }
+
+    const photos = dedupePhotos([...existingPhotos, meetupPhoto]);
+    const photoIds = Array.from(new Set(photos.map((existingPhoto) => (
+      getPhotoKey(existingPhoto)
+    )).filter(Boolean)));
+
+    transaction.update(meetupRef, {
+      photos,
+      photoIds,
+      photoCount: photos.length,
+      updated_at: new Date().toISOString()
+    });
   });
 
   await db.collection('linePhotos').doc(photo.id).update({

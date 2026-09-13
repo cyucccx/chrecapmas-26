@@ -1,12 +1,13 @@
 const { db } = require('../config/firebase');
 
 function getPhotoKey(photo) {
-  return photo.id || photo.storagePath || photo.downloadUrl || photo.url;
+  return photo.messageId || photo.id || photo.storagePath || photo.downloadUrl || photo.url;
 }
 
 function normalizePhoto(photo) {
   return {
     id: photo.id,
+    messageId: photo.messageId,
     bucket: photo.bucket,
     storagePath: photo.storagePath,
     downloadUrl: photo.downloadUrl,
