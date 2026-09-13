@@ -25,6 +25,18 @@ export function getFirebaseConfigError() {
     return 'Missing VITE_FIREBASE_PROJECT_ID in web/.env.';
   }
 
+  if (!firebaseConfig.authDomain) {
+    return 'Missing VITE_FIREBASE_AUTH_DOMAIN. Set it to chrecapmas-26.firebaseapp.com.';
+  }
+
+  if (firebaseConfig.authDomain.includes(',')) {
+    return 'VITE_FIREBASE_AUTH_DOMAIN must be a single domain, not a comma-separated list. Use chrecapmas-26.firebaseapp.com.';
+  }
+
+  if (firebaseConfig.authDomain.endsWith('.pages.dev')) {
+    return 'VITE_FIREBASE_AUTH_DOMAIN is set to a Cloudflare Pages domain. Set it to chrecapmas-26.firebaseapp.com instead; Pages domains belong only in Firebase Authorized domains.';
+  }
+
   if (!firebaseConfig.appId || !firebaseConfig.appId.startsWith('1:')) {
     return 'VITE_FIREBASE_APP_ID is invalid. It should look like 1:...:web:..., not the project id.';
   }
