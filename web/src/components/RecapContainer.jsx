@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Camera, Pause } from 'lucide-react';
 import { IntroSlide, StatSlide, SummarySlide, DetailSlide, PhotoCollageSlide, DefaultSlide } from './slides';
+import { getPhotoSources } from '../utils/photoSources';
 
 const SLIDE_DURATION = 5;
 const LONG_PRESS_DELAY = 320;
@@ -148,6 +149,21 @@ function loadImage(url) {
     });
 }
 
+async function loadPhotoImage(photo) {
+    const sources = getPhotoSources(photo);
+    let lastError = null;
+
+    for (const source of sources) {
+        try {
+            return await loadImage(source);
+        } catch (err) {
+            lastError = err;
+        }
+    }
+
+    throw lastError || new Error('Photo has no usable source.');
+}
+
 function drawImageCover(context, image, x, y, width, height) {
     const imageRatio = image.width / image.height;
     const targetRatio = width / height;
@@ -225,7 +241,7 @@ async function drawPhotoCollageSlide(context, width, height, slide) {
     });
 
     const photos = (slide.photos || []).slice(0, 9);
-    const loadedPhotos = await Promise.allSettled(photos.map((photo) => loadImage(photo.url)));
+    const loadedPhotos = await Promise.allSettled(photos.map((photo) => loadPhotoImage(photo)));
     const images = loadedPhotos
         .map((result, index) => (result.status === 'fulfilled' ? { image: result.value, photo: photos[index] } : null))
         .filter(Boolean);

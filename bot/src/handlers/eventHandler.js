@@ -1,6 +1,13 @@
 const { client } = require('../config/line');
-const { getTopFriends, createMeetup, getRecentMeetups, addPhotoToMeetup } = require('../services/meetup');
-const { saveLineImage } = require('../services/photo');
+const {
+  getTopFriends,
+  createMeetup,
+  getRecentMeetups,
+  addPhotoToMeetup,
+  removePhotosFromMeetup,
+  deleteMeetup
+} = require('../services/meetup');
+const { saveLineImage, deleteLinePhoto } = require('../services/photo');
 
 // State management: userId -> { step: 'DATE'|'PEOPLE'|'TYPE'|'DETAILS'|'PHOTOS', data: {...} }
 const userState = {};
@@ -43,6 +50,29 @@ function getMainQuickReplyItems() {
     { type: 'action', action: { type: 'message', label: 'Record', text: '#record' } },
     { type: 'action', action: { type: 'message', label: 'Add Photo', text: '#photo' } }
   ];
+}
+
+async function deletePhotos(photos = []) {
+  await Promise.allSettled(photos.map((photo) => deleteLinePhoto(photo)));
+}
+
+async function cancelPhotoStep(state) {
+  const meetupId = state?.data?.meetupId;
+  const photos = state?.data?.photos || [];
+
+  if (!meetupId || state?.step !== 'PHOTOS') {
+    return 'Cancelled.';
+  }
+
+  if (state.data.attachingExistingMeetup) {
+    await removePhotosFromMeetup(meetupId, photos);
+    await deletePhotos(photos);
+    return `已取消本次新增照片，已回滾 ${photos.length} 張照片。\nMeetup ID: ${meetupId}`;
+  }
+
+  await deletePhotos(photos);
+  await deleteMeetup(meetupId);
+  return `已取消並刪除這筆 meetup。\nMeetup ID: ${meetupId}`;
 }
 
 async function replyWithRecentMeetups(replyToken) {
@@ -93,12 +123,13 @@ async function handleEvent(event) {
 
   if (event.message.type === 'image') {
     const state = userState[userId];
-    const photo = await saveLineImage({
-      messageId: event.message.id,
-      userId
-    });
 
     if (state?.step === 'PHOTOS' && state.data.meetupId) {
+      const photo = await saveLineImage({
+        messageId: event.message.id,
+        userId
+      });
+
       await addPhotoToMeetup(state.data.meetupId, photo);
       state.data.photos.push(photo);
 
@@ -116,7 +147,10 @@ async function handleEvent(event) {
 
     return client.replyMessage(replyToken, {
       type: 'text',
-      text: `照片已儲存，但尚未附加到 meetup。\n請先使用 #record 建立 meetup，並在照片步驟傳送圖片。\nStorage path: ${photo.storagePath}`
+      text: '這張照片沒有儲存。請先使用 #record 建立 meetup，或用 #photo 選擇既有 meetup，再在照片步驟傳送圖片。',
+      quickReply: {
+        items: getMainQuickReplyItems()
+      }
     });
   }
 
@@ -185,9 +219,7 @@ async function handleEvent(event) {
 
   // 0. RESET COMMAND
   if (userMsg === '#cancel') {
-    const cancelText = state?.step === 'PHOTOS'
-      ? `${state.data.attachingExistingMeetup ? '已停止新增照片，既有 meetup 未變更。' : '已停止新增照片，文字紀錄已保留。'}\nMeetup ID: ${state.data.meetupId}`
-      : 'Cancelled.';
+    const cancelText = await cancelPhotoStep(state);
 
     delete userState[userId];
     return client.replyMessage(replyToken, {

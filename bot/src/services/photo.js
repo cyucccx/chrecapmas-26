@@ -182,4 +182,16 @@ async function saveLineImage({ messageId, userId }) {
   };
 }
 
-module.exports = { saveLineImage };
+async function deleteLinePhoto(photo) {
+  const photoId = photo.id || photo.messageId;
+
+  if (bucket && photo.storagePath) {
+    await bucket.file(photo.storagePath).delete({ ignoreNotFound: true });
+  }
+
+  if (photoId) {
+    await db.collection('linePhotos').doc(photoId).delete();
+  }
+}
+
+module.exports = { saveLineImage, deleteLinePhoto };

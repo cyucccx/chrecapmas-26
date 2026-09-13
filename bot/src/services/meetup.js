@@ -150,4 +150,39 @@ async function addPhotoToMeetup(meetupId, photo) {
   return meetupPhoto;
 }
 
-module.exports = { getTopFriends, createMeetup, getRecentMeetups, addPhotoToMeetup };
+async function removePhotosFromMeetup(meetupId, photosToRemove) {
+  const removeKeys = new Set(photosToRemove.map((photo) => getPhotoKey(photo)).filter(Boolean));
+  if (removeKeys.size === 0) return;
+
+  const meetupRef = db.collection('meetups').doc(meetupId);
+
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(meetupRef);
+    if (!snapshot.exists) return;
+
+    const meetup = snapshot.data();
+    const existingPhotos = Array.isArray(meetup.photos) ? meetup.photos : [];
+    const photos = existingPhotos.filter((photo) => !removeKeys.has(getPhotoKey(photo)));
+    const photoIds = Array.from(new Set(photos.map((photo) => getPhotoKey(photo)).filter(Boolean)));
+
+    transaction.update(meetupRef, {
+      photos,
+      photoIds,
+      photoCount: photos.length,
+      updated_at: new Date().toISOString()
+    });
+  });
+}
+
+async function deleteMeetup(meetupId) {
+  await db.collection('meetups').doc(meetupId).delete();
+}
+
+module.exports = {
+  getTopFriends,
+  createMeetup,
+  getRecentMeetups,
+  addPhotoToMeetup,
+  removePhotosFromMeetup,
+  deleteMeetup
+};

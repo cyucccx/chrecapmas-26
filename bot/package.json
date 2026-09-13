@@ -8,6 +8,7 @@
     "dev": "nodemon src/index.js",
     "sync:visibility": "node src/scripts/syncVisibleToEmails.js",
     "sync:photos": "node src/scripts/syncPhotosToMeetups.js",
+    "cleanup:orphan-photos": "node src/scripts/cleanupOrphanPhotos.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
