@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  getRedirectResult,
   onAuthStateChanged,
-  signInWithRedirect,
+  signInWithPopup,
   signOut,
 } from 'firebase/auth';
 import { collection, getDocs, limit, query, where } from 'firebase/firestore';
@@ -84,16 +83,6 @@ export function useAuth() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!auth) return;
-
-    getRedirectResult(auth).catch((err) => {
-      console.error('Error completing redirect sign in: ', err);
-      setError(err.message || 'Failed to complete sign in.');
-      setLoading(false);
-    });
-  }, []);
-
   const signIn = async () => {
     try {
       setError(null);
@@ -103,13 +92,17 @@ export function useAuth() {
         throw new Error(configError || 'Firebase Authentication is not initialized.');
       }
 
-      await signInWithRedirect(auth, googleProvider);
+      await signInWithPopup(auth, googleProvider);
     } catch (err) {
       console.error('Error signing in: ', err);
 
       setError(
         err.code === 'auth/unauthorized-domain'
           ? 'This domain is not authorized in Firebase Authentication. Add it in Firebase Console > Authentication > Settings > Authorized domains.'
+          : err.code === 'auth/popup-blocked'
+            ? 'The browser blocked the Google sign-in popup. Allow popups for this site and try again.'
+            : err.code === 'auth/popup-closed-by-user'
+              ? 'Google sign-in was closed before it completed.'
           : err.message || 'Failed to sign in.',
       );
     }
