@@ -22,6 +22,57 @@ function getProfileParticipantNames(profile) {
     .filter(Boolean);
 }
 
+function getBucketFromDownloadUrl(url) {
+  const match = String(url || '').match(/\/b\/([^/]+)\/o\//);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function getPhotoFallbackUrls(photo, primaryUrl, bucket) {
+  if (!photo?.storagePath || !bucket) return [];
+
+  const encodedPath = encodeURIComponent(photo.storagePath);
+  return [
+    `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodedPath}?alt=media`,
+    `https://storage.googleapis.com/${bucket}/${photo.storagePath}`,
+  ].filter((url) => url !== primaryUrl);
+}
+
+function normalizePhoto(photo, fallback = {}) {
+  const url = photo?.downloadUrl || photo?.url || photo?.photoUrl || photo?.imageUrl;
+  const bucket = photo?.bucket || getBucketFromDownloadUrl(url);
+
+  if (!url && !photo?.storagePath) return null;
+
+  return {
+    id: photo.id || fallback.id,
+    url,
+    downloadUrl: photo?.downloadUrl,
+    bucket,
+    storagePath: photo.storagePath,
+    fallbackUrls: getPhotoFallbackUrls(photo, url, bucket),
+    date: fallback.date,
+    type: fallback.type,
+    participants: fallback.participants || [],
+  };
+}
+
+function getMeetupPhotos(item, participants) {
+  const rawPhotos = [
+    ...(Array.isArray(item.photos) ? item.photos : []),
+    ...(Array.isArray(item.photoUrls) ? item.photoUrls.map((url) => ({ url })) : []),
+    ...(Array.isArray(item.imageUrls) ? item.imageUrls.map((url) => ({ url })) : []),
+  ];
+
+  return rawPhotos
+    .map((photo, index) => normalizePhoto(photo, {
+      id: `${item.id}-photo-${index}`,
+      date: item.date,
+      type: item.type,
+      participants,
+    }))
+    .filter(Boolean);
+}
+
 async function getCurrentParticipantNames(userEmail) {
   if (!userEmail) return [];
 
@@ -40,6 +91,7 @@ function buildMeetupSlides(items, currentParticipantNames = []) {
   const companionCounts = {};
   const typeCounts = {};
   const currentParticipantSet = new Set(currentParticipantNames);
+  const photos = [];
 
   items.forEach((item) => {
     const participants = item.participants || (item.friend_name ? [item.friend_name] : []);
@@ -52,6 +104,8 @@ function buildMeetupSlides(items, currentParticipantNames = []) {
     if (item.type) {
       typeCounts[item.type] = (typeCounts[item.type] || 0) + 1;
     }
+
+    photos.push(...getMeetupPhotos(item, participants));
   });
 
   const topCompanion = getTopEntry(companionCounts);
@@ -85,6 +139,13 @@ function buildMeetupSlides(items, currentParticipantNames = []) {
       type: 'detail',
       description: latestWithDetails.details,
       label: (latestWithDetails.participants || []).join(', '),
+    },
+    photos.length > 0 && {
+      id: 'photo-collage',
+      title: 'Your Photo Wall',
+      type: 'photo-collage',
+      description: `${photos.length} 張照片，拼成這段時間的回憶。`,
+      photos: photos.slice(0, 9),
     },
     {
       id: 'summary',

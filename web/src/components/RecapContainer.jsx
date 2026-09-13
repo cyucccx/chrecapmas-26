@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Camera, Pause } from 'lucide-react';
-import { IntroSlide, StatSlide, SummarySlide, DetailSlide, DefaultSlide } from './slides';
+import { IntroSlide, StatSlide, SummarySlide, DetailSlide, PhotoCollageSlide, DefaultSlide } from './slides';
+import { getPhotoSources } from '../utils/photoSources';
 
 const SLIDE_DURATION = 5;
 const LONG_PRESS_DELAY = 320;
@@ -138,10 +139,160 @@ function drawStageLines(context, width, currentIndex, total) {
     }
 }
 
-function drawCurrentSlide(context, width, height, slide) {
+function loadImage(url) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = url;
+    });
+}
+
+async function loadPhotoImage(photo) {
+    const sources = getPhotoSources(photo);
+    let lastError = null;
+
+    for (const source of sources) {
+        try {
+            return await loadImage(source);
+        } catch (err) {
+            lastError = err;
+        }
+    }
+
+    throw lastError || new Error('Photo has no usable source.');
+}
+
+function drawImageCover(context, image, x, y, width, height) {
+    const imageRatio = image.width / image.height;
+    const targetRatio = width / height;
+    let sourceWidth = image.width;
+    let sourceHeight = image.height;
+    let sourceX = 0;
+    let sourceY = 0;
+
+    if (imageRatio > targetRatio) {
+        sourceWidth = image.height * targetRatio;
+        sourceX = (image.width - sourceWidth) / 2;
+    } else {
+        sourceHeight = image.width / targetRatio;
+        sourceY = (image.height - sourceHeight) / 2;
+    }
+
+    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+}
+
+function drawRotatedPhotoFrame(context, image, frame) {
+    const { x, y, width, height, rotation, caption } = frame;
+    const imageInset = Math.max(9, width * 0.055);
+    const captionHeight = Math.max(22, height * 0.16);
+    const imageHeight = height - imageInset * 2 - captionHeight;
+
+    context.save();
+    context.translate(x + width / 2, y + height / 2);
+    context.rotate((rotation * Math.PI) / 180);
+    context.translate(-width / 2, -height / 2);
+
+    context.shadowColor = 'rgba(0, 0, 0, 0.32)';
+    context.shadowBlur = 18;
+    context.shadowOffsetY = 10;
+    context.fillStyle = '#fffaf0';
+    context.beginPath();
+    context.roundRect(0, 0, width, height, 6);
+    context.fill();
+    context.shadowColor = 'transparent';
+
+    context.save();
+    context.beginPath();
+    context.roundRect(imageInset, imageInset, width - imageInset * 2, imageHeight, 4);
+    context.clip();
+    drawImageCover(context, image, imageInset, imageInset, width - imageInset * 2, imageHeight);
+    context.restore();
+
+    context.fillStyle = '#4b3b2f';
+    context.font = getFont(Math.max(10, width * 0.08), 800, 'Inter, system-ui, sans-serif');
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(caption || 'meetup', width / 2, height - captionHeight / 2, width - imageInset * 2);
+    context.restore();
+}
+
+async function drawPhotoCollageSlide(context, width, height, slide) {
+    drawLinearGradient(context, width, height, [
+        [0, '#111827'],
+        [0.5, '#7c2d12'],
+        [1, '#0f172a'],
+    ]);
+
+    context.fillStyle = 'rgba(255, 246, 214, 0.92)';
+    context.beginPath();
+    context.roundRect(width * 0.07, height * 0.12, width * 0.86, height * 0.78, 18);
+    context.fill();
+
+    drawCenteredText(context, slide.title || 'Your Photo Wall', {
+        x: width / 2,
+        y: height * 0.18,
+        maxWidth: width * 0.78,
+        size: clamp(width * 0.075, 30, 54),
+        weight: 950,
+        color: '#27170f',
+        maxLines: 2,
+    });
+
+    const photos = (slide.photos || []).slice(0, 9);
+    const loadedPhotos = await Promise.allSettled(photos.map((photo) => loadPhotoImage(photo)));
+    const images = loadedPhotos
+        .map((result, index) => (result.status === 'fulfilled' ? { image: result.value, photo: photos[index] } : null))
+        .filter(Boolean);
+    const gridTop = height * 0.28;
+    const gridLeft = width * 0.14;
+    const gridWidth = width * 0.72;
+    const gridHeight = height * 0.52;
+    const columns = images.length <= 4 ? 2 : 3;
+    const rows = Math.ceil(Math.max(images.length, 1) / columns);
+    const gap = width * 0.025;
+    const cardWidth = (gridWidth - gap * (columns - 1)) / columns;
+    const cardHeight = Math.min((gridHeight - gap * (rows - 1)) / rows, cardWidth * 1.22);
+    const rotations = [-5, 4, -2, 6, -4, 3, -6, 5, -3];
+
+    images.forEach(({ image, photo }, index) => {
+        const row = Math.floor(index / columns);
+        const col = index % columns;
+        const x = gridLeft + col * (cardWidth + gap);
+        const y = gridTop + row * (cardHeight + gap);
+
+        drawRotatedPhotoFrame(context, image, {
+            x,
+            y,
+            width: cardWidth,
+            height: cardHeight,
+            rotation: rotations[index % rotations.length],
+            caption: photo.date || photo.type || 'meetup',
+        });
+    });
+
+    if (images.length === 0) {
+        drawCenteredText(context, 'Photos could not be loaded', {
+            x: width / 2,
+            y: height * 0.52,
+            maxWidth: width * 0.72,
+            size: clamp(width * 0.045, 18, 26),
+            weight: 850,
+            color: '#27170f',
+        });
+    }
+}
+
+async function drawCurrentSlide(context, width, height, slide) {
     const type = slide?.type || 'default';
     const centerX = width / 2;
     const maxTextWidth = Math.min(width - 44, 720);
+
+    if (type === 'photo-collage') {
+        await drawPhotoCollageSlide(context, width, height, slide);
+        return;
+    }
 
     drawSlideBackground(context, width, height, type);
 
@@ -263,7 +414,7 @@ async function downloadSlideAsPng(slide, currentIndex, totalSlides, fileName) {
     if (!context) throw new Error('Unable to create image canvas.');
 
     context.scale(pixelRatio, pixelRatio);
-    drawCurrentSlide(context, width, height, slide);
+    await drawCurrentSlide(context, width, height, slide);
     drawStageLines(context, width, currentIndex, totalSlides);
 
     const link = document.createElement('a');
@@ -369,6 +520,7 @@ const RecapContainer = ({ slides, onClose }) => {
         case 'stat': SlideComponent = StatSlide; break;
         case 'summary': SlideComponent = SummarySlide; break;
         case 'detail': SlideComponent = DetailSlide; break;
+        case 'photo-collage': SlideComponent = PhotoCollageSlide; break;
         default: SlideComponent = DefaultSlide;
     }
 
