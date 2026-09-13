@@ -21,7 +21,7 @@ const CollageImage = ({ photo }) => {
     return (
         <img
             src={sources[sourceIndex]}
-            alt=""
+alt={`Meetup photo from ${photo.date || photo.type || 'a meetup'}`}
             loading="eager"
             onError={() => {
                 if (sourceIndex < sources.length - 1) {
