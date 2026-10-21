@@ -276,8 +276,8 @@ async function downloadSlideAsPng(slide, currentIndex, totalSlides, fileName) {
         link.click();
         return;
     }
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const stage = document.querySelector('.recap-shell');
+    const { width, height } = stage.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(width * pixelRatio);

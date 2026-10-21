@@ -44,7 +44,11 @@ const PhotoCollageSlide = ({ data }) => {
                 const context = buffer.getContext('2d');
                 context.scale(ratio, ratio);
                 await document.fonts.ready;
-                await drawPhotoCollageSlide(context, width, height, data);
+                const style = getComputedStyle(canvas);
+                await drawPhotoCollageSlide(context, width, height, data, {
+                    safeTop: parseFloat(style.getPropertyValue('--recap-safe-top')) || 0,
+                    safeBottom: parseFloat(style.getPropertyValue('--recap-safe-bottom')) || 0,
+                });
                 if (!active || current !== generation) return;
                 canvas.width = buffer.width;
                 canvas.height = buffer.height;

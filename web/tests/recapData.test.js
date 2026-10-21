@@ -106,3 +106,16 @@ test('actual canvas renderer draws current names, counts and valid percentages',
   assert.ok(labels.some((label) => label.includes('3 個相見日 / 全年 365 天')));
   assert.ok(labels.every((label) => !/undefined|NaN/.test(label)));
 });
+
+test('nine-photo layout fits mobile visible heights and landscape without crossing safe areas', async () => {
+  const { getCollageLayout } = await import('../src/utils/drawPhotoCollage.js');
+  for (const [width, height] of [[320, 568], [390, 664], [440, 760], [440, 956], [844, 390]]) {
+    const layout = getCollageLayout(width, height, 9, { safeBottom: 34 });
+    const bottom = layout.top + layout.rows * layout.cellHeight + (layout.rows - 1) * layout.gap;
+    assert.ok(layout.cellHeight > 18, `${width}x${height}: usable photo height`);
+    assert.ok(bottom < layout.footerY - 10, `${width}x${height}: photos above footer`);
+    assert.ok(layout.footerY < height - 34, `${width}x${height}: footer above safe area`);
+    assert.ok(layout.left >= 0);
+    assert.ok(layout.left + layout.columns * layout.cellWidth + (layout.columns - 1) * layout.gap <= width);
+  }
+});

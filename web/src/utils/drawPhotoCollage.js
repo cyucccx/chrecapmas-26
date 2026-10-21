@@ -8,16 +8,30 @@ export function validateAnnualRecap(slide) {
     if (!complete) throw new Error('回顧資料版本尚未更新，請重新整理頁面以載入完整統計。');
 }
 
-export async function drawPhotoCollageSlide(context, width, height, slide) {
+export function getCollageLayout(width, height, count, { safeTop = 0, safeBottom = 0 } = {}) {
+    const contentWidth = Math.min(width - 44, 800);
+    const scale = height < 740 ? Math.max(.5, Math.min(.82, height / 740)) : 1;
+    const headerTop = Math.max(60, height * .065, safeTop + 44);
+    const top = headerTop + (66 + 66 + 87) * scale;
+    const columns = count > 18 ? 4 : count > 4 ? 3 : Math.min(2, Math.max(count, 1));
+    const rows = Math.ceil(count / columns);
+    const gap = Math.max(6, Math.min(width * .018, 10));
+    const bottomSpace = Math.max(67, safeBottom + 40);
+    return {
+        contentWidth, scale, headerTop, top, columns, rows, gap,
+        left: (width - contentWidth) / 2,
+        cellWidth: (contentWidth - gap * (columns - 1)) / columns,
+        cellHeight: (Math.max(1, height - top - bottomSpace) - gap * (rows - 1)) / Math.max(rows, 1),
+        footerY: height - Math.max(40, safeBottom + 16),
+    };
+}
+
+export async function drawPhotoCollageSlide(context, width, height, slide, safeArea = {}) {
     validateAnnualRecap(slide);
     const photos = slide.photos || [];
     const images = await Promise.all(photos.map(loadPhotoImage));
     drawSlideBackground(context, width, height);
-    const contentWidth = Math.min(width - 44, 800);
-    const left = (width - contentWidth) / 2;
-    const compact = height < 740;
-    const scale = compact ? .82 : 1;
-    const headerTop = Math.max(60, height * .065);
+    const { contentWidth, left, scale, headerTop, top, columns, gap, cellWidth, cellHeight, footerY } = getCollageLayout(width, height, photos.length, safeArea);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     const text = (value, x, y, size = 12, color = '#f5dfb5', maxWidth = contentWidth, weight = 650) => {
@@ -47,13 +61,6 @@ export async function drawPhotoCollageSlide(context, width, height, slide) {
     text(slide.activity ? `最常一起 ${slide.activity} · ${slide.activityCount} 次` : '每一次相見，都值得紀念', width / 2, y + 20 * scale, 14, '#fff0d6');
     text(slide.companion ? `最常同行 ${slide.companion} · ${slide.companionCount} 次` : '這一年，謝謝有你。', width / 2, y + 43 * scale, 13);
     text(`${slide.meetingDays} 個相見日 / 全年 ${slide.daysInYear} 天${totalPercent ? ` · ${slide.count} / 全部 ${slide.globalMeetups} 次相聚` : ''}`, width / 2, y + 66 * scale, 9, '#dac49b');
-    const top = y + 87 * scale;
-    const columns = photos.length > 18 ? 4 : photos.length > 4 ? 3 : Math.min(2, Math.max(photos.length, 1));
-    const rows = Math.ceil(photos.length / columns);
-    const gap = Math.max(6, Math.min(width * .018, 10));
-    const availableHeight = Math.max(1, height - top - 67);
-    const cellWidth = (contentWidth - gap * (columns - 1)) / columns;
-    const cellHeight = (availableHeight - gap * (rows - 1)) / Math.max(rows, 1);
     const dateHeight = Math.min(18, Math.max(12, cellHeight * .15));
     images.forEach((image, index) => {
         const x = left + index % columns * (cellWidth + gap);
@@ -65,5 +72,5 @@ export async function drawPhotoCollageSlide(context, width, height, slide) {
         context.drawImage(image, x + (cellWidth - fittedWidth) / 2, rowY + (imageHeight - fittedHeight) / 2, fittedWidth, fittedHeight);
         text(photos[index].date || '', x + cellWidth / 2, rowY + imageHeight + dateHeight / 2, Math.min(10, cellWidth * .11), '#fff0d6', cellWidth);
     });
-    text(`以已記錄相聚為準；同日多次只計一天。${slide.totalsAsOf ? `總數快照 ${slide.totalsAsOf}` : ''}`, width / 2, height - 40, 8, '#dac49b');
+    text(`以已記錄相聚為準；同日多次只計一天。${slide.totalsAsOf ? `總數快照 ${slide.totalsAsOf}` : ''}`, width / 2, footerY, 8, '#dac49b');
 }
