@@ -1,3 +1,5 @@
+import { theme, canvasFont } from '../styles/theme.js';
+import { fitSingleLine } from './fitSingleLine.js';
 import { drawSlideBackground } from './drawRecapBackground.js';
 import { loadPhotoImage } from './loadPhoto.js';
 
@@ -9,68 +11,112 @@ export function validateAnnualRecap(slide) {
 }
 
 export function getCollageLayout(width, height, count, { safeTop = 0, safeBottom = 0 } = {}) {
-    const contentWidth = Math.min(width - 44, 800);
-    const scale = height < 740 ? Math.max(.5, Math.min(.82, height / 740)) : 1;
-    const headerTop = Math.max(60, height * .065, safeTop + 44);
-    const top = headerTop + (66 + 66 + 87) * scale;
-    const columns = count > 18 ? 4 : count > 4 ? 3 : Math.min(2, Math.max(count, 1));
-    const rows = Math.ceil(count / columns);
-    const gap = Math.max(6, Math.min(width * .018, 10));
-    const bottomSpace = Math.max(67, safeBottom + 40);
+    const contentWidth = Math.min(width - 44, 690);
+    const scale = Math.max(.5, Math.min(1, height / 850));
+    const headerTop = Math.max(58, safeTop + 42);
+    const columns = Math.max(1, Math.min(count, 3));
+    const rows = count ? 1 : 0;
+    const gap = 12 * scale;
+    const bottomSpace = Math.max(60, safeBottom + 34);
+    const cellWidth = (contentWidth - gap * (columns - 1)) / columns;
+    const cellHeight = Math.max(24, Math.min(height * .40, cellWidth * 1.5 + 80 * scale));
+    const top = height - bottomSpace - cellHeight - 44 * scale;
     return {
         contentWidth, scale, headerTop, top, columns, rows, gap,
         left: (width - contentWidth) / 2,
-        cellWidth: (contentWidth - gap * (columns - 1)) / columns,
-        cellHeight: (Math.max(1, height - top - bottomSpace) - gap * (rows - 1)) / Math.max(rows, 1),
-        footerY: height - Math.max(40, safeBottom + 16),
+        cellWidth, cellHeight: cellHeight + 40 * scale,
+        footerY: height - Math.max(32, safeBottom + 14),
     };
 }
 
 export async function drawPhotoCollageSlide(context, width, height, slide, safeArea = {}) {
     validateAnnualRecap(slide);
-    const photos = slide.photos || [];
-    const images = await Promise.all(photos.map(loadPhotoImage));
+    const photos = (slide.highlights?.length ? slide.highlights.map((item) => item.photo) : slide.photos || []).slice(0, 3);
+    const [images, avatars] = await Promise.all([
+        Promise.all(photos.map((photo) => photo ? loadPhotoImage(photo) : null)),
+        Promise.all([slide.adminPhoto, slide.selfPhoto].map((photo) => photo ? loadPhotoImage(photo).catch(() => null) : null)),
+    ]);
     drawSlideBackground(context, width, height);
-    const { contentWidth, left, scale, headerTop, top, columns, gap, cellWidth, cellHeight, footerY } = getCollageLayout(width, height, photos.length, safeArea);
+    const { contentWidth, left, scale, headerTop, top, gap, cellWidth, cellHeight } = getCollageLayout(width, height, photos.length, safeArea);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    const text = (value, x, y, size = 12, color = '#f5dfb5', maxWidth = contentWidth, weight = 650) => {
+    const text = (value, x, y, size = 12, color = theme.colors.muted, maxWidth = contentWidth, weight = 650, align = 'center') => {
         context.fillStyle = color;
-        context.font = `${weight} ${size * scale}px system-ui, sans-serif`;
-        context.fillText(String(value), x, y, maxWidth);
+        context.font = canvasFont(size * scale, weight);
+        context.textAlign = align;
+        const fitted = fitSingleLine(context, value, maxWidth, { fontSize: size * scale, weight });
+        context.fillText(fitted.text, x, y);
     };
-    text(`A YEAR OF US · ${slide.year}`, width / 2, headerTop, 10, '#e8ca91');
-    text(`${slide.friend} ＆ ${slide.self}`, width / 2, headerTop + 30 * scale, Math.min(30, width * .06), '#fff6d6', contentWidth, 900);
-    let y = headerTop + 66 * scale;
-    const metricWidth = contentWidth / 3;
+    const at = (offset) => headerTop + offset * (top - headerTop) / 370;
+    text(`A YEAR OF US · ${slide.year}`, width / 2, at(0), 11, theme.colors.accent);
+    const radius = Math.min(contentWidth * .15, 42 * scale, Math.max(12, at(45) - headerTop - 12 * scale));
+    [slide.friend, slide.self].forEach((name, index) => {
+        const x = width / 2 + (index ? 1 : -1) * contentWidth * .24;
+        context.beginPath(); context.arc(x, at(45), radius, 0, Math.PI * 2);
+        context.fillStyle = index ? theme.colors.surface : theme.colors.text; context.fill();
+        context.strokeStyle = theme.colors.accent; context.lineWidth = 1.5; context.stroke();
+        if (avatars[index]) {
+            const avatar = avatars[index];
+            const fit = Math.max(radius * 2 / avatar.width, radius * 2 / avatar.height);
+            context.save();
+            context.beginPath(); context.arc(x, at(45), radius, 0, Math.PI * 2); context.clip();
+            context.drawImage(avatar, x - avatar.width * fit / 2, at(45) - avatar.height * fit / 2, avatar.width * fit, avatar.height * fit);
+            context.restore();
+        } else text(name.slice(0, 2), x, at(45), 26, index ? theme.colors.text : theme.colors.ink, radius * 1.7);
+        text(name, x, at(90), 16, theme.colors.text, contentWidth * .42);
+    });
+    text('×', width / 2, at(45), 26, theme.colors.text);
     const dayPercent = (slide.meetingDays / slide.daysInYear * 100).toFixed(1);
     const totalPercent = slide.globalMeetups && slide.globalMeetups >= slide.count ? (slide.count / slide.globalMeetups * 100).toFixed(1) : null;
     const metrics = [
-        [String(slide.count), '次相聚'],
+        [String(slide.count), '相聚次數'],
         [`${dayPercent}%`, '全年日子與你相見'],
-        [totalPercent ? `${totalPercent}%` : String(slide.meetingDays), totalPercent ? '佔我全年所有相聚' : '個不同的相見日'],
+        [totalPercent ? `${totalPercent}%` : String(slide.meetingDays), totalPercent ? '佔我全年所有相聚' : '不同的相見日'],
+        [slide.activity ? `${slide.activity} · ${slide.activityCount} 次` : '尚無紀錄', '最常一起做的活動'],
+        [slide.companion ? `${slide.companion} · ${slide.companionCount} 次` : '尚無同行紀錄', '最常同行的人'],
     ];
     metrics.forEach(([value, label], index) => {
-        const x = left + metricWidth * (index + .5);
-        text(value, x, y + 14 * scale, Math.min(34, width * .075), '#f5cf87', metricWidth - 8, 900);
-        text(label, x, y + 42 * scale, 10, '#fff0d6', metricWidth - 6);
+        const rowY = at(120 + index * 33);
+        const detail = index >= 3;
+        text(label, left + 5 * scale, rowY, 14, theme.colors.text, contentWidth * (detail ? .40 : .58), 650, 'left');
+        if (detail) {
+            const name = index === 3 ? slide.activity : slide.companion;
+            const count = index === 3 ? slide.activityCount : slide.companionCount;
+            text(name || '尚無紀錄', left + contentWidth * .75, rowY, 18, theme.colors.accent, contentWidth * .32, 750, 'right');
+            text(name ? `${count} 次` : '—', left + contentWidth - 5 * scale, rowY, 16, theme.colors.muted, contentWidth * .22, 650, 'right');
+        } else text(value, left + contentWidth - 5 * scale, rowY, 34, theme.colors.accent, contentWidth * .36, 850, 'right');
+        context.strokeStyle = '#e8ca9133';
+        context.lineWidth = 1;
+        context.beginPath(); context.moveTo(left, at(136 + index * 33)); context.lineTo(left + contentWidth, at(136 + index * 33)); context.stroke();
     });
-    y += 66 * scale;
-    context.strokeStyle = '#e8ca9155';
-    context.beginPath(); context.moveTo(left, y); context.lineTo(left + contentWidth, y); context.stroke();
-    text(slide.activity ? `最常一起 ${slide.activity} · ${slide.activityCount} 次` : '每一次相見，都值得紀念', width / 2, y + 20 * scale, 14, '#fff0d6');
-    text(slide.companion ? `最常同行 ${slide.companion} · ${slide.companionCount} 次` : '這一年，謝謝有你。', width / 2, y + 43 * scale, 13);
-    text(`${slide.meetingDays} 個相見日 / 全年 ${slide.daysInYear} 天${totalPercent ? ` · ${slide.count} / 全部 ${slide.globalMeetups} 次相聚` : ''}`, width / 2, y + 66 * scale, 9, '#dac49b');
-    const dateHeight = Math.min(18, Math.max(12, cellHeight * .15));
+    text(slide.christmasWish || '聖誕快樂，謝謝今年有你。', width / 2, at(301), 16, theme.colors.text, contentWidth, 500);
+    text('那些屬於我們的年度之最', width / 2, at(347), 14, theme.colors.accent);
     images.forEach((image, index) => {
-        const x = left + index % columns * (cellWidth + gap);
-        const rowY = top + Math.floor(index / columns) * (cellHeight + gap);
-        const imageHeight = Math.max(1, cellHeight - dateHeight);
-        const fit = Math.min(cellWidth / image.width, imageHeight / image.height);
+        const highlight = slide.highlights?.[index];
+        const columnX = left + index * (cellWidth + gap);
+        const centerX = columnX + cellWidth / 2;
+        const photoHeight = Math.max(1, cellHeight - 120 * scale);
+        if (image) {
+        const fit = Math.min(cellWidth / image.width, photoHeight / image.height);
         const fittedWidth = image.width * fit;
         const fittedHeight = image.height * fit;
-        context.drawImage(image, x + (cellWidth - fittedWidth) / 2, rowY + (imageHeight - fittedHeight) / 2, fittedWidth, fittedHeight);
-        text(photos[index].date || '', x + cellWidth / 2, rowY + imageHeight + dateHeight / 2, Math.min(10, cellWidth * .11), '#fff0d6', cellWidth);
+        context.drawImage(image, columnX + (cellWidth - fittedWidth) / 2, top + (photoHeight - fittedHeight) / 2, fittedWidth, fittedHeight);
+        } else {
+            text(highlight?.caption || '尚未選擇照片', centerX, top + photoHeight / 2, 11, theme.colors.muted, cellWidth);
+        }
+        const labelWidth = cellWidth - 4;
+        const title = fitSingleLine(context, highlight?.title || '一起的回憶', labelWidth, {
+            fontSize: Math.max(10, 12 * scale), weight: 750,
+        });
+        text(title.text, centerX, top + photoHeight + 20 * scale, title.fontSize / scale, theme.colors.text, labelWidth, 750);
+        const description = fitSingleLine(context, photos[index]?.description || highlight?.description, labelWidth, {
+            fontSize: Math.max(9, 11 * scale), weight: 500,
+        });
+        text(description.text, centerX, top + photoHeight + 45 * scale, description.fontSize / scale, theme.colors.text, labelWidth, 500);
+        const date = fitSingleLine(context, photos[index]?.date || highlight?.date, labelWidth, {
+            fontSize: Math.max(9, 10 * scale),
+        });
+        text(date.text, centerX, top + photoHeight + 70 * scale, date.fontSize / scale, theme.colors.muted, labelWidth);
+
     });
-    text(`以已記錄相聚為準；同日多次只計一天。${slide.totalsAsOf ? `總數快照 ${slide.totalsAsOf}` : ''}`, width / 2, footerY, 8, '#dac49b');
 }

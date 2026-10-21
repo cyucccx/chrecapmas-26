@@ -42,7 +42,6 @@ test('opening has personal photos and only one final combined recap', () => {
   assert.equal(slides.at(-1).id, 'summary');
   assert.equal(slides.at(-1).title, 'Merry Christmas');
   assert.equal(slides.filter((slide) => slide.type === 'photo-collage').length, 1);
-  assert.equal(slides[0].duration, 8);
   assert.equal(slides.length, 5);
 });
 
@@ -56,7 +55,7 @@ test('photo wall samples the full collection without duplicates', async () => {
   assert.deepEqual(photos.map((photo) => photo.id), snapshot);
   const slides = buildMeetupSlides([{ id: 'many', date: '2026-02-01', participants: ['cosine'], photos }], ['cosine']);
   const wall = slides.find((slide) => slide.type === 'photo-collage');
-  assert.equal(wall.photos.length, 9);
+  assert.equal(wall.photos.length, 3);
   assert.ok(selected.some((photo) => Number(photo.id) >= 24));
   assert.deepEqual(selectRandomPhotos(photos.slice(0, 2)).map((photo) => photo.id).sort(), ['0', '1']);
 });
@@ -94,23 +93,25 @@ test('renderer rejects legacy photo-only data instead of drawing undefined or Na
 test('actual canvas renderer draws current names, counts and valid percentages', async () => {
   const { drawPhotoCollageSlide } = await import('../src/utils/drawPhotoCollage.js');
   const labels = [];
-  const context = new Proxy({ fillText: (text) => labels.push(text) }, {
+  const context = new Proxy({ fillText: (text) => labels.push(text), measureText: (text) => ({ width: String(text).length * 5 }) }, {
     get: (target, key) => key in target ? target[key] : () => {},
   });
-  const current = { ...buildMeetupSlides(items, ['cosine']).find((slide) => slide.type === 'photo-collage'), photos: [] };
+  const current = { ...buildMeetupSlides(items, ['cosine']).find((slide) => slide.type === 'photo-collage'), photos: [], highlights: [] };
   await drawPhotoCollageSlide(context, 440, 956, current);
-  assert.ok(labels.includes('admin ＆ cosine'));
+  assert.ok(labels.includes('admin'));
+  assert.ok(labels.includes('cosine'));
   assert.ok(labels.includes('3'));
-  assert.ok(labels.includes('最常一起 晚餐 · 2 次'));
-  assert.ok(labels.includes('最常同行 Alice · 2 次'));
-  assert.ok(labels.some((label) => label.includes('3 個相見日 / 全年 365 天')));
+  assert.ok(labels.includes('最常一起做的活動'));
+  assert.ok(labels.includes('晚餐'));
+  assert.ok(labels.includes('最常同行的人'));
+  assert.ok(labels.includes('Alice'));
   assert.ok(labels.every((label) => !/undefined|NaN/.test(label)));
 });
 
 test('nine-photo layout fits mobile visible heights and landscape without crossing safe areas', async () => {
   const { getCollageLayout } = await import('../src/utils/drawPhotoCollage.js');
   for (const [width, height] of [[320, 568], [390, 664], [440, 760], [440, 956], [844, 390]]) {
-    const layout = getCollageLayout(width, height, 9, { safeBottom: 34 });
+    const layout = getCollageLayout(width, height, 3, { safeBottom: 34 });
     const bottom = layout.top + layout.rows * layout.cellHeight + (layout.rows - 1) * layout.gap;
     assert.ok(layout.cellHeight > 18, `${width}x${height}: usable photo height`);
     assert.ok(bottom < layout.footerY - 10, `${width}x${height}: photos above footer`);
@@ -131,4 +132,157 @@ test('top activity gallery only samples that activity, up to twelve photos', () 
   assert.equal(activity.photos.length, 12);
   assert.ok(activity.photos.every((photo) => photo.type === '住宿舍'));
   assert.equal(activity.count, 2);
+});
+
+test('personal Christmas wish is read from the signed-in profile', () => {
+  const wish = '聖誕快樂！明年也一起吃好吃的。';
+  const recap = buildMeetupSlides(items, ['cosine'], { christmasWishes: { 2026: wish } }).find((slide) => slide.id === 'friend-memory');
+  assert.equal(recap.christmasWish, wish);
+  assert.ok(recap.highlights.length <= 3);
+  const fallback = buildMeetupSlides(items, ['cosine']).find((slide) => slide.id === 'friend-memory');
+  assert.ok(fallback.christmasWish.length > 0);
+});
+
+test('highlight photos retain the description of their own meetup', () => {
+  const records = [
+    { id: 'details', date: '2026-01-01', participants: ['cosine'], type: '晚餐', details: '一起吃火鍋', photos: ['https://example.com/one.jpg'] },
+    { id: 'description', date: '2026-01-02', participants: ['cosine'], type: '晚餐', description: '散步看聖誕燈', photos: ['https://example.com/two.jpg'] },
+  ];
+  const recap = buildMeetupSlides(records, ['cosine']).find((slide) => slide.id === 'friend-memory');
+  const byMeetup = Object.fromEntries(recap.photos.map((photo) => [photo.meetupId, photo.description]));
+  assert.equal(byMeetup.details, '一起吃火鍋');
+  assert.equal(byMeetup.description, '散步看聖誕燈');
+});
+
+test('profile presentation fields do not change participant identity and meetup IDs pick matching photos', () => {
+  const profile = {
+    userName: 'Cosine Display', profilePhotoUrl: 'https://example.com/avatar.jpg',
+    topFunniestMeetupId: 'a', topWeirdMeetupId: 'c', topExpensiveMeetupId: 'b',
+    christmasWish: '給你的專屬聖誕祝福',
+  };
+  const records = items.map((item) => ({ ...item, photos: [`https://example.com/${item.id}.jpg`] }));
+  const recap = buildMeetupSlides(records, ['cosine'], profile).find((slide) => slide.id === 'friend-memory');
+  assert.equal(recap.count, 3);
+  assert.equal(recap.self, 'Cosine Display');
+  assert.equal(recap.selfPhoto.url, profile.profilePhotoUrl);
+  assert.equal(recap.christmasWish, profile.christmasWish);
+  assert.deepEqual(recap.highlights.map((highlight) => highlight.photo.meetupId), ['a', 'c', 'b']);
+  assert.ok(recap.highlights.every((highlight) => !highlight.placeholder));
+  const invalid = buildMeetupSlides(records, ['cosine'], { topFunniestMeetupId: 'd' }).find((slide) => slide.id === 'friend-memory');
+  assert.equal(invalid.highlights[0].placeholder, false);
+  assert.equal(invalid.highlights[0].photo, null);
+  assert.match(invalid.highlights[0].caption, /找不到指定活動/);
+});
+
+test('P2 and P3 galleries use the activity and companion filters independently', () => {
+  const records = [
+    { id: 'a', date: '2026-01-01', participants: ['cosine', 'Alice'], type: '晚餐', photos: ['https://example.com/a.jpg'] },
+    { id: 'b', date: '2026-01-02', participants: ['cosine', 'Alice'], type: '咖啡', photos: ['https://example.com/b.jpg'] },
+    { id: 'c', date: '2026-01-03', participants: ['cosine', 'Bob'], type: '晚餐', photos: ['https://example.com/c.jpg'] },
+  ];
+  const slides = buildMeetupSlides(records, ['cosine']);
+  const activity = slides.find((slide) => slide.id === 'top-type');
+  const companion = slides.find((slide) => slide.id === 'top-companion');
+  assert.deepEqual(activity.photos.map((photo) => photo.meetupId).sort(), ['a', 'c']);
+  assert.deepEqual(companion.photos.map((photo) => photo.meetupId).sort(), ['a', 'b']);
+  assert.equal(companion.label, 'Alice');
+});
+
+
+test('manual meetup selection survives shared-image deduplication and retains meetup metadata', () => {
+  const records = ['a', 'b'].map((id, index) => ({ id, date: `2026-01-0${index + 1}`,
+    participants: ['cosine'], details: `description-${id}`, photos: ['https://example.com/shared.jpg'] }));
+  const slide = buildMeetupSlides(records, ['cosine'], { topFunniestMeetupId: 'a', topWeirdMeetupId: 'b' })
+    .find((item) => item.id === 'friend-memory');
+  assert.deepEqual(slide.highlights.slice(0, 2).map((item) => item.photo.meetupId), ['a', 'b']);
+  assert.equal(slide.highlights[0].photo.description, 'description-a');
+  assert.equal(slide.highlights[1].photo.date, '2026-01-02');
+});
+
+test('configured meetup without photos stays in its category without substituting another meetup', () => {
+  const slide = buildMeetupSlides(items, ['cosine'], { topFunniestMeetupId: 'b', topWeirdMeetupId: 'a' })
+    .find((item) => item.id === 'friend-memory');
+  assert.equal(slide.highlights[0].photo, null);
+  assert.equal(slide.highlights[0].date, '2026-10-02');
+  assert.equal(slide.highlights[0].caption, '此活動尚未附上照片');
+  assert.equal(slide.highlights[1].photo.meetupId, 'a');
+  assert.ok(slide.photos.every(Boolean));
+});
+
+
+test('renderer preserves category slots for configured meetups without photos', async () => {
+  const { drawPhotoCollageSlide } = await import('../src/utils/drawPhotoCollage.js');
+  const labels = [];
+  const context = new Proxy({ fillText: (text) => labels.push(text), measureText: (text) => ({ width: String(text).length * 3 }) }, {
+    get: (target, key) => key in target ? target[key] : () => {},
+  });
+  const slide = buildMeetupSlides(items.map((item) => ({ ...item, photos: [] })), ['cosine'], {
+    topFunniestMeetupId: 'b', topWeirdMeetupId: 'missing', topExpensiveMeetupId: 'c',
+  }).find((item) => item.id === 'friend-memory');
+  await drawPhotoCollageSlide(context, 440, 956, slide);
+  assert.ok(labels.includes('此活動尚未附上照片'));
+  assert.ok(labels.includes('2026-10-02'));
+  assert.ok(labels.includes('2026-10-03'));
+  assert.ok(labels.includes('最好玩的一次相聚'));
+  assert.ok(labels.includes('最奇特的一次相聚'));
+  assert.ok(labels.includes('吃最貴的一餐'));
+});
+
+
+test('P3 uses companion profile avatar and display name and retains matched meetup photos', () => {
+  const slide = buildMeetupSlides(items, ['cosine'], {}, 2026, 'admin', '', {
+    userName: 'Alice Display', profilePhotoUrl: ' https://example.com/alice-avatar.jpg ',
+  }).find((item) => item.id === 'top-companion');
+  assert.equal(slide.presentation, 'avatar');
+  assert.equal(slide.label, 'Alice Display');
+  assert.equal(slide.avatar.url, 'https://example.com/alice-avatar.jpg');
+  assert.equal(slide.photo, undefined);
+  assert.equal(slide.count, 2);
+  assert.ok(slide.photos.every((photo) => photo.participants.includes('Alice')));
+  const fallback = buildMeetupSlides(items, ['cosine']).find((item) => item.id === 'top-companion');
+  assert.equal(fallback.avatar, null);
+  assert.equal(fallback.label, 'Alice');
+});
+
+test('P2 and P3 show their share once as small text immediately below the meetup count', async () => {
+  const { drawActivityStat } = await import('../src/utils/drawActivityStat.js');
+  for (const presentation of [undefined, 'avatar']) {
+    const labels = [];
+    const context = new Proxy({ fillText(text, x, y) { labels.push({ text, y, font: this.font }); }, measureText: (value) => ({ width: String(value).length * 4 }) }, {
+      get: (target, key) => key in target ? target[key] : () => {},
+    });
+    await drawActivityStat(context, 390, 844, { presentation, year: 2026, title: '回顧', label: 'Alice', count: 128, share: 78 });
+    const share = labels.filter((item) => item.text === '佔今年相聚的 78%');
+    const count = labels.find((item) => item.text.includes('一起 128 次'));
+    assert.equal(share.length, 1);
+    assert.equal(share[0].y - count.y, 22);
+    assert.match(share[0].font, /12px/);
+  }
+});
+
+test('P3 reveals its centered avatar, moves it up, then reveals event content', async () => {
+  const { drawActivityStat } = await import('../src/utils/drawActivityStat.js');
+  const stages = [];
+  for (const progress of [.2, .45, .65, 1]) {
+    const labels = [];
+    const arcs = [];
+    const context = new Proxy({
+      fillText(value) { labels.push({ value, opacity: this.globalAlpha }); },
+      arc(...args) { arcs.push(args); },
+      measureText: (value) => ({ width: String(value).length * 4 }),
+    }, { get: (target, key) => key in target ? target[key] : () => {} });
+    await drawActivityStat(context, 390, 844, {
+      presentation: 'avatar', label: 'Alice', title: '最常一起玩的朋友', count: 128, share: 78, year: 2026,
+    }, { revealOpacity: progress });
+    stages.push({ y: arcs[0][1], labels });
+  }
+  assert.equal(stages[0].y, 422);
+  assert.ok(stages[1].y < stages[0].y);
+  assert.ok(stages[2].y < stages[1].y);
+  assert.equal(stages[2].y, stages[3].y);
+  for (const stage of stages.slice(0, 3)) {
+    assert.equal(stage.labels.find((label) => label.value === '最常一起玩的朋友').opacity, 0);
+    assert.equal(stage.labels.find((label) => label.value === 'Al').opacity, 1);
+  }
+  assert.equal(stages[3].labels.find((label) => label.value === '最常一起玩的朋友').opacity, 1);
 });

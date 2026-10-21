@@ -1,10 +1,11 @@
+import { theme } from '../styles/theme.js';
 export function drawSlideBackground(context, width, height, type) {
     if (type === 'intro') {
-        context.fillStyle = '#14392f';
+        context.fillStyle = theme.colors.background;
         context.fillRect(0, 0, width, height);
         return;
     }
-    context.fillStyle = '#14392f';
+    context.fillStyle = theme.colors.background;
     context.fillRect(0, 0, width, height);
     context.fillStyle = '#8e253899';
     for (let x = 0; x < width; x += 64) context.fillRect(x, 0, 32, height);

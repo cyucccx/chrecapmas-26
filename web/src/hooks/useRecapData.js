@@ -35,9 +35,30 @@ async function getCurrentParticipantNames(userEmail) {
   }
 }
 
+async function getCompanionProfile(name) {
+  if (!name) return null;
+  // Query by meetup identity, never by the editable display name.
+  const profiles = collection(db, 'participantProfiles');
+  try {
+    const snapshots = await withTimeout(Promise.allSettled([
+      getDocs(query(profiles, where('participantName', 'array-contains', name))),
+      getDocs(query(profiles, where('participantName', '==', name))),
+      getDocs(query(profiles, where('participantNames', 'array-contains', name))),
+    ]), 10000, '讀取朋友頭像逾時');
+    const matches = new Map(snapshots.filter((result) => result.status === 'fulfilled')
+      .flatMap((result) => result.value.docs.map((item) => [item.id, item.data()])));
+    if (matches.size !== 1) return null;
+    const profile = [...matches.values()][0];
+    return { userName: profile.userName, profilePhotoUrl: profile.profilePhotoUrl };
+  } catch (error) {
+    console.warn('Unable to read companion avatar. Using initials.', error);
+    return null;
+  }
+}
+
 function normalizeSlides(collectionName, docs, options = {}) {
   if (collectionName === 'meetups') {
-    return buildMeetupSlides(docs, options.currentParticipantNames, options.profile, 2026, import.meta.env.VITE_RECAP_ADMIN_NAME || 'admin');
+    return buildMeetupSlides(docs, options.currentParticipantNames, options.profile, 2026, import.meta.env.VITE_RECAP_ADMIN_NAME || 'admin', import.meta.env.VITE_RECAP_ADMIN_PHOTO_URL || '', options.companionProfile);
   }
 
   return docs.map((doc, index) => ({
@@ -95,12 +116,16 @@ export function useRecapData(collectionName = 'meetups', options = {}) {
         const currentParticipantNames = mappedNames.length ? mappedNames : [user?.displayName].filter(Boolean);
         const snapshots = [meetupSnapshot];
         const items = dedupeById(snapshots.flatMap((snapshot) => (
-          snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+          snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
         )))
           .sort((a, b) => getTimestampMillis(b) - getTimestampMillis(a));
 
+        const topCompanion = collectionName === 'meetups'
+          ? buildMeetupSlides(items, currentParticipantNames, profile).find((slide) => slide.id === 'top-companion')
+          : null;
+        const companionProfile = await getCompanionProfile(topCompanion?.label);
         if (!cancelled) {
-          setSource({ items, options: { currentParticipantNames, profile } });
+          setSource({ items, options: { currentParticipantNames, profile, companionProfile } });
           setLoading(false);
         }
       } catch (err) {

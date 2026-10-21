@@ -84,3 +84,9 @@ node --test web/tests/*.test.js
 The photo wall and two-person memory page are merged into one canvas, shared with PNG downloads. It includes personal meetup count, top activity, top co-participant, distinct meeting days divided by all calendar days in the year, and personal meetup count divided by the host's recorded annual meetup total. A group meetup is one meetup in that denominator; percentages across friends can overlap.
 
 `web/src/data/annualTotals.json` contains the read-only verified total snapshot (2026: 353 meetup records, as of 2026-10-21). The canvas labels the snapshot date. This fallback is not live; refresh it after new records. Backend-generated `annualRankings.<year>.totals.allMeetups` takes precedence when present. No profile write was performed for this change.
+
+### Annual superlatives on P4
+
+P4 emphasizes the annual metrics, followed by up to four superlative photos. Random examples are explicitly labeled as pending selection. Manual selections can later be supplied in the signed-in participant profile at `annualHighlights.2026` as an array of `{ title, photoId, caption }`. `photoId` matches a photo's existing ID, storagePath, or URL from that participant's authorized records. A matching selection replaces the random example and removes its pending label. No profile write or selection editor is included in this change.
+
+P4 now uses three horizontal superlative rows, with name circles and names at the top, annual metrics below, and a personal Christmas wish between metrics and photos. Set `christmasWishes.2026` to a string in each participant profile to override the default wish. The existing `annualHighlights.2026` selection array supplies up to three photos and labels. Missing message-count data is not rendered.
