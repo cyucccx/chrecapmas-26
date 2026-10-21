@@ -1,0 +1,111 @@
+import annualTotals from '../data/annualTotals.json' with { type: 'json' };
+import { normalizePhoto } from './photoSources.js';
+
+export function selectRandomPhotos(photos, limit = 24, random = Math.random) {
+  const unique = [...new Map(photos.map((photo) => [photo.storagePath || photo.url || photo.id, photo])).values()];
+  for (let index = unique.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [unique[index], unique[other]] = [unique[other], unique[index]];
+  }
+  return unique.slice(0, limit);
+}
+
+function getTopEntry(items) {
+  return Object.entries(items).sort(([, a], [, b]) => b - a)[0];
+}
+
+
+function getMeetupPhotos(item, participants) {
+  const rawPhotos = [
+    ...(Array.isArray(item.photos) ? item.photos : []),
+    ...(Array.isArray(item.photoUrls) ? item.photoUrls.map((url) => ({ url })) : []),
+    ...(Array.isArray(item.imageUrls) ? item.imageUrls.map((url) => ({ url })) : []),
+  ];
+
+  return rawPhotos
+    .map((photo, index) => normalizePhoto(photo, {
+      id: `${item.id}-photo-${index}`,
+      date: item.date,
+      type: item.type,
+      participants,
+    }))
+    .filter(Boolean);
+}
+
+
+export function buildMeetupSlides(items, currentParticipantNames = [], profile = {}, year = 2026, adminName = 'admin') {
+  items = items.filter((item) => new Date(item.date || getTimestampMillis(item)).getFullYear() === year);
+  if (currentParticipantNames.length) items = items.filter((item) => (item.participants || [item.friend_name]).some((name) => currentParticipantNames.includes(name)));
+  if (!items.length) return [];
+  const ranking = profile.annualRankings?.[year];
+  const companionCounts = {};
+  const typeCounts = {};
+  const currentParticipantSet = new Set(currentParticipantNames);
+  const photos = [];
+
+  items.forEach((item) => {
+    const participants = item.participants || (item.friend_name ? [item.friend_name] : []);
+    participants.forEach((name) => {
+      if (!currentParticipantSet.has(name)) {
+        companionCounts[name] = (companionCounts[name] || 0) + 1;
+      }
+    });
+
+    if (item.type) {
+      typeCounts[item.type] = (typeCounts[item.type] || 0) + 1;
+    }
+
+    photos.push(...getMeetupPhotos(item, participants));
+  });
+
+  const topCompanion = getTopEntry(companionCounts);
+  const topType = getTopEntry(typeCounts);
+  const activityPhoto = photos.find((photo) => photo.type === topType?.[0]);
+  const friendPhotos = photos.filter((photo) => photo.participants.includes(topCompanion?.[0]));
+  return [
+    { id: 'intro', title: '把這一年，\n再過一次。', type: 'intro', duration: 8, photos: photos.slice(0, 18), description: `${year} · ${items.length} 次相聚，每一次都值得收藏。` },
+    topType && {
+      id: 'top-type', title: '最常做的活動', type: 'stat', count: topType[1],
+      label: topType[0], photo: activityPhoto, year,
+      share: Math.round(topType[1] / items.length * 100),
+      ranking: ranking?.activities?.[topType[0]], rankingLabel: '此活動次數排名',
+    },
+    topCompanion && {
+      id: 'top-companion', title: '最常一起玩的朋友', type: 'stat', count: topCompanion[1],
+      label: topCompanion[0], photo: friendPhotos[0], year,
+      share: Math.round(topCompanion[1] / items.length * 100), ranking: ranking?.meetups, rankingLabel: '個人總相聚次數排名',
+    },
+    {
+      id: 'friend-memory', title: '我們的年度回憶', type: 'photo-collage', year,
+      friend: adminName, self: currentParticipantNames[0] || '我', count: items.length,
+      activity: topType?.[0], activityCount: topType?.[1] || 0,
+      companion: topCompanion?.[0], companionCount: topCompanion?.[1] || 0,
+      meetingDays: new Set(items.map(getMeetingDate).filter(Boolean)).size,
+      daysInYear: (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000,
+      globalMeetups: ranking?.totals?.allMeetups || annualTotals[year]?.allMeetups || null,
+      totalsAsOf: ranking?.totals?.allMeetups ? ranking.generatedAt?.slice(0, 10) : annualTotals[year]?.asOf,
+      photos: selectRandomPhotos(photos, 9),
+    },
+    { id: 'summary', title: 'Merry Christmas', type: 'summary', year, description: '謝謝你，成為今年美好的回憶。\n明年，也要一起。' },
+  ].filter(Boolean);
+}
+
+
+export function getTimestampMillis(item) {
+  if (item.timestamp?.toMillis) return item.timestamp.toMillis();
+  if (item.timestamp?.seconds) return item.timestamp.seconds * 1000;
+  if (item.created_at) return new Date(item.created_at).getTime();
+  if (item.date) return new Date(item.date).getTime();
+  return 0;
+}
+
+
+export function getMeetingDate(item) {
+  if (typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)) {
+    const date = new Date(`${item.date}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === item.date ? item.date : null;
+  }
+  const millis = getTimestampMillis(item);
+  if (!millis) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(millis));
+}
