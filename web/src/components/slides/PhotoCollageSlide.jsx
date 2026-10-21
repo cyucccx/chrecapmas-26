@@ -22,7 +22,7 @@ export const CollageImage = ({ photo, decorative = false }) => {
     return <img src={current.src} crossOrigin="anonymous" alt={decorative ? '' : `${photo.date || ''} ${photo.type || '相聚'}的照片`} />;
 };
 
-const PhotoCollageSlide = ({ data }) => {
+const PhotoCollageSlide = ({ data, renderer = drawPhotoCollageSlide }) => {
     const canvasRef = useRef(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -45,7 +45,7 @@ const PhotoCollageSlide = ({ data }) => {
                 context.scale(ratio, ratio);
                 await document.fonts.ready;
                 const style = getComputedStyle(canvas);
-                await drawPhotoCollageSlide(context, width, height, data, {
+                await renderer(context, width, height, data, {
                     safeTop: parseFloat(style.getPropertyValue('--recap-safe-top')) || 0,
                     safeBottom: parseFloat(style.getPropertyValue('--recap-safe-bottom')) || 0,
                 });
@@ -62,9 +62,9 @@ const PhotoCollageSlide = ({ data }) => {
         const observer = new ResizeObserver(render);
         observer.observe(canvas);
         return () => { active = false; observer.disconnect(); };
-    }, [data, attempt]);
+    }, [data, attempt, renderer]);
     return <div className="collage-canvas-stage">
-        <canvas ref={canvasRef} className="collage-canvas" data-photo-collage-canvas role="img" aria-label={`${data.title}，${data.friend}與${data.self}見面${data.count}次，最常一起${data.activity || '相聚'}，最常同行${data.companion || '無其他朋友'}，全年${data.daysInYear}天中有${data.meetingDays}天相見，全年全部相聚${data.globalMeetups || '尚無總數'}次。${data.photos?.length || 0} 張照片，依序日期：${(data.photos || []).map((photo) => photo.date || '').join('、')}`} />
+        <canvas ref={canvasRef} className="collage-canvas" data-photo-collage-canvas role="img" aria-label={data.type === 'stat' ? `${data.title}：${data.label}，${data.count}次，佔今年相聚的${data.share}%，${data.photos?.length || 0}張活動照片` : `${data.title}，${data.friend}與${data.self}見面${data.count}次，最常一起${data.activity || '相聚'}，最常同行${data.companion || '無其他朋友'}，全年${data.daysInYear}天中有${data.meetingDays}天相見，全年全部相聚${data.globalMeetups || '尚無總數'}次。${data.photos?.length || 0} 張照片，依序日期：${(data.photos || []).map((photo) => photo.date || '').join('、')}`} />
         {error && <div className="recap-save-error" role="alert" data-capture-exclude="true">{error}<button type="button" onClick={() => { setError(''); setAttempt((value) => value + 1); }}>重試照片</button></div>}
     </div>;
 };

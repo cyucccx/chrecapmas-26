@@ -1,8 +1,9 @@
 import { motion as Motion } from 'framer-motion';
 import SlideLayout from './SlideLayout';
-import { CollageImage } from './PhotoCollageSlide';
+import PhotoCollageSlide, { CollageImage } from './PhotoCollageSlide';
+import { drawActivityStat } from '../../utils/drawActivityStat.js';
 
-const StatSlide = ({ data }) => (
+const StatSlide = ({ data }) => data.photos?.length ? <PhotoCollageSlide data={data} renderer={drawActivityStat} /> : (
     <SlideLayout className="slide-layout--stat">
         <div className="stat-block">
             <p className="memory-kicker">OUR LITTLE TRADITIONS · {data.year}</p>

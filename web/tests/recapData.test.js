@@ -119,3 +119,16 @@ test('nine-photo layout fits mobile visible heights and landscape without crossi
     assert.ok(layout.left + layout.columns * layout.cellWidth + (layout.columns - 1) * layout.gap <= width);
   }
 });
+
+test('top activity gallery only samples that activity, up to twelve photos', () => {
+  const photos = Array.from({ length: 20 }, (_, index) => ({ url: `https://example.com/activity-${index}.jpg` }));
+  const records = [
+    { id: 'a', date: '2026-02-01', participants: ['cosine'], type: '住宿舍', photos },
+    { id: 'b', date: '2026-02-02', participants: ['cosine'], type: '住宿舍' },
+    { id: 'c', date: '2026-02-03', participants: ['cosine'], type: '晚餐', photos: ['https://example.com/dinner.jpg'] },
+  ];
+  const activity = buildMeetupSlides(records, ['cosine']).find((slide) => slide.id === 'top-type');
+  assert.equal(activity.photos.length, 12);
+  assert.ok(activity.photos.every((photo) => photo.type === '住宿舍'));
+  assert.equal(activity.count, 2);
+});

@@ -67,6 +67,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
     topType && {
       id: 'top-type', title: '最常做的活動', type: 'stat', count: topType[1],
       label: topType[0], photo: activityPhoto, year,
+      photos: selectRandomPhotos(photos.filter((photo) => photo.type === topType[0]), 12),
       share: Math.round(topType[1] / items.length * 100),
       ranking: ranking?.activities?.[topType[0]], rankingLabel: '此活動次數排名',
     },

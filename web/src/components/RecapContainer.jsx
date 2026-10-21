@@ -268,7 +268,7 @@ async function drawCurrentSlide(context, width, height, slide) {
 
 async function downloadSlideAsPng(slide, currentIndex, totalSlides, fileName) {
     const visibleCollage = document.querySelector('[data-photo-collage-canvas]');
-    if (slide.type === 'photo-collage') {
+    if (slide.type === 'photo-collage' || (slide.type === 'stat' && slide.photos?.length)) {
         if (!visibleCollage || visibleCollage.dataset.ready !== 'true') throw new Error('照片牆尚未載入完成，請稍後再儲存。');
         const link = document.createElement('a');
         link.download = fileName;
