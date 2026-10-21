@@ -1,72 +1,68 @@
-import { useMemo, useState } from 'react';
-import { motion as Motion } from 'framer-motion';
-import SlideLayout from './SlideLayout';
-import { getPhotoSources } from '../../utils/photoSources';
+import { useEffect, useRef, useState } from 'react';
+import { loadPhotoImage } from '../../utils/loadPhoto';
 
-const rotations = [-5, 4, -2, 6, -4, 3, -6, 5, -3];
+import { drawPhotoCollageSlide } from '../../utils/drawPhotoCollage.js';
 
-const CollageImage = ({ photo }) => {
-    const sources = useMemo(() => getPhotoSources(photo), [photo]);
-    const [sourceIndex, setSourceIndex] = useState(0);
-    const [failed, setFailed] = useState(sources.length === 0);
-
-    if (failed) {
-        return (
-            <div className="photo-placeholder" aria-label="Photo unavailable">
-                Photo unavailable
-            </div>
-        );
-    }
-
-    return (
-        <img
-            src={sources[sourceIndex]}
-alt={`Meetup photo from ${photo.date || photo.type || 'a meetup'}`}
-            loading="eager"
-            onError={() => {
-                if (sourceIndex < sources.length - 1) {
-                    setSourceIndex((current) => current + 1);
-                } else {
-                    setFailed(true);
-                }
-            }}
-        />
+export const CollageImage = ({ photo, decorative = false }) => {
+    const [result, setResult] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        let active = true;
+        loadPhotoImage(photo).then((image) => {
+            if (active) setResult({ photo, src: image.src });
+        }).catch(() => { if (active) setResult({ photo, error: true }); });
+        return () => { active = false; };
+    }, [photo, attempt]);
+    const current = result?.photo === photo ? result : null;
+    if (!current || current.error) return (
+        <div className="photo-placeholder" role="status">
+            {current?.error && !decorative ? <><span>照片暫時無法載入</span><button type="button" data-capture-exclude="true" onClick={() => { setResult(null); setAttempt((value) => value + 1); }}>重試</button></> : decorative ? '' : '照片載入中…'}
+        </div>
     );
+    return <img src={current.src} crossOrigin="anonymous" alt={decorative ? '' : `${photo.date || ''} ${photo.type || '相聚'}的照片`} />;
 };
 
 const PhotoCollageSlide = ({ data }) => {
-    const photos = (data.photos || []).slice(0, 9);
-
-    return (
-        <SlideLayout className="slide-layout--photo-collage">
-            <div className="photo-collage__header">
-                <p className="photo-collage__kicker">Photo Recap</p>
-                <h1 className="photo-collage__title">{data.title || 'Your Photo Wall'}</h1>
-                {data.description && <p className="photo-collage__copy">{data.description}</p>}
-            </div>
-
-            <Motion.div
-                className={`photo-collage-grid photo-collage-grid--${Math.min(photos.length, 9)}`}
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45 }}
-            >
-                {photos.map((photo, index) => (
-                    <Motion.figure
-                        className="photo-polaroid"
-                        key={photo.id || photo.url}
-                        style={{ '--rotation': `${rotations[index % rotations.length]}deg` }}
-                        initial={{ opacity: 0, scale: 0.88, rotate: 0 }}
-                        animate={{ opacity: 1, scale: 1, rotate: rotations[index % rotations.length] }}
-                        transition={{ delay: index * 0.05, type: 'spring', stiffness: 220, damping: 20 }}
-                    >
-                        <CollageImage photo={photo} />
-                        <figcaption>{photo.date || photo.type || 'meetup'}</figcaption>
-                    </Motion.figure>
-                ))}
-            </Motion.div>
-        </SlideLayout>
-    );
+    const canvasRef = useRef(null);
+    const [error, setError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        let generation = 0;
+        let active = true;
+        const canvas = canvasRef.current;
+        const render = async () => {
+            const current = ++generation;
+            canvas.dataset.ready = 'false';
+            delete canvas.dataset.error;
+            try {
+                const { width, height } = canvas.getBoundingClientRect();
+                if (!width || !height) return;
+                const ratio = Math.min(window.devicePixelRatio || 1, 3);
+                const buffer = document.createElement('canvas');
+                buffer.width = Math.round(width * ratio);
+                buffer.height = Math.round(height * ratio);
+                const context = buffer.getContext('2d');
+                context.scale(ratio, ratio);
+                await document.fonts.ready;
+                await drawPhotoCollageSlide(context, width, height, data);
+                if (!active || current !== generation) return;
+                canvas.width = buffer.width;
+                canvas.height = buffer.height;
+                canvas.getContext('2d').drawImage(buffer, 0, 0);
+                canvas.dataset.ready = 'true';
+                setError('');
+            } catch (err) {
+                if (active && current === generation) { canvas.dataset.error = err.message; setError(err.message); }
+            }
+        };
+        const observer = new ResizeObserver(render);
+        observer.observe(canvas);
+        return () => { active = false; observer.disconnect(); };
+    }, [data, attempt]);
+    return <div className="collage-canvas-stage">
+        <canvas ref={canvasRef} className="collage-canvas" data-photo-collage-canvas role="img" aria-label={`${data.title}，${data.friend}與${data.self}見面${data.count}次，最常一起${data.activity || '相聚'}，最常同行${data.companion || '無其他朋友'}，全年${data.daysInYear}天中有${data.meetingDays}天相見，全年全部相聚${data.globalMeetups || '尚無總數'}次。${data.photos?.length || 0} 張照片，依序日期：${(data.photos || []).map((photo) => photo.date || '').join('、')}`} />
+        {error && <div className="recap-save-error" role="alert" data-capture-exclude="true">{error}<button type="button" onClick={() => { setError(''); setAttempt((value) => value + 1); }}>重試照片</button></div>}
+    </div>;
 };
 
 export default PhotoCollageSlide;

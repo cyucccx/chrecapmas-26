@@ -3,6 +3,7 @@ const {
   getTopFriends,
   createMeetup,
   getRecentMeetups,
+  meetupExists,
   addPhotoToMeetup,
   removePhotosFromMeetup,
   deleteMeetup
@@ -43,6 +44,40 @@ function getMeetupLabel(meetup) {
     .slice(0, 2)
     .join(',');
   return truncateLabel(`${meetup.date || 'No date'} ${meetup.type || ''} ${participants}`);
+}
+
+function normalizeMeetupId(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^[<〈《＜]\s*/, '')
+    .replace(/\s*[>〉》＞]$/, '')
+    .trim();
+}
+
+function looksLikeFirestoreAutoId(value) {
+  return /^[A-Za-z0-9]{20}$/.test(value);
+}
+
+function startPhotoAttachment(userId, meetupId, replyToken) {
+  userState[userId] = {
+    step: 'PHOTOS',
+    data: {
+      meetupId,
+      photos: [],
+      attachingExistingMeetup: true
+    }
+  };
+
+  return client.replyMessage(replyToken, {
+    type: 'text',
+    text: `請傳要新增到既有 meetup 的照片。\nMeetup ID: ${meetupId}\n完成後按「完成」。`,
+    quickReply: {
+      items: [
+        { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
+        { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
+      ]
+    }
+  });
 }
 
 function getMainQuickReplyItems() {
@@ -88,7 +123,7 @@ async function replyWithRecentMeetups(replyToken) {
 
   return client.replyMessage(replyToken, {
     type: 'text',
-    text: '請選擇要新增照片的 meetup，或輸入 #photo <meetupId>。',
+    text: '請選擇要新增照片的 meetup，或輸入「#photo Meetup ID」（不用輸入尖括號）。',
     quickReply: {
       items: [
         ...meetups.map((meetup) => ({
@@ -188,33 +223,24 @@ async function handleEvent(event) {
   }
 
   if (userMsg.startsWith('#photo:') || userMsg.startsWith('#photo ')) {
-    const meetupId = userMsg.startsWith('#photo:')
+    const rawMeetupId = userMsg.startsWith('#photo:')
       ? userMsg.slice('#photo:'.length).trim()
       : userMsg.slice('#photo '.length).trim();
+    const meetupId = normalizeMeetupId(rawMeetupId);
 
     if (!meetupId) {
       return replyWithRecentMeetups(replyToken);
     }
 
-    userState[userId] = {
-      step: 'PHOTOS',
-      data: {
-        meetupId,
-        photos: [],
-        attachingExistingMeetup: true
-      }
-    };
+    if (meetupId.includes('/') || !(await meetupExists(meetupId))) {
+      return client.replyMessage(replyToken, {
+        type: 'text',
+        text: `找不到 Meetup ID：${meetupId}\n請確認 ID 後輸入「#photo Meetup ID」（不用輸入尖括號）。`,
+        quickReply: { items: getMainQuickReplyItems() }
+      });
+    }
 
-    return client.replyMessage(replyToken, {
-      type: 'text',
-      text: `請傳要新增到既有 meetup 的照片。\nMeetup ID: ${meetupId}\n完成後按「完成」。`,
-      quickReply: {
-        items: [
-          { type: 'action', action: { type: 'message', label: '完成', text: '#done' } },
-          { type: 'action', action: { type: 'message', label: 'Cancel', text: '#cancel' } }
-        ]
-      }
-    });
+    return startPhotoAttachment(userId, meetupId, replyToken);
   }
 
   // 0. RESET COMMAND
@@ -228,6 +254,19 @@ async function handleEvent(event) {
       quickReply: {
         items: getMainQuickReplyItems()
       }
+    });
+  }
+
+  // A Firestore-generated document ID can be pasted directly to start adding photos.
+  if (!state && looksLikeFirestoreAutoId(userMsg)) {
+    if (await meetupExists(userMsg)) {
+      return startPhotoAttachment(userId, userMsg, replyToken);
+    }
+
+    return client.replyMessage(replyToken, {
+      type: 'text',
+      text: `找不到 Meetup ID：${userMsg}\n請確認是否複製完整。`,
+      quickReply: { items: getMainQuickReplyItems() }
     });
   }
 

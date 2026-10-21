@@ -79,6 +79,13 @@ async function getRecentMeetups(limit = 10) {
   }));
 }
 
+async function meetupExists(meetupId) {
+  if (!meetupId) return false;
+
+  const snapshot = await db.collection('meetups').doc(meetupId).get();
+  return snapshot.exists;
+}
+
 async function addPhotoToMeetup(meetupId, photo) {
   const meetupPhoto = {
     id: photo.id,
@@ -182,6 +189,7 @@ module.exports = {
   getTopFriends,
   createMeetup,
   getRecentMeetups,
+  meetupExists,
   addPhotoToMeetup,
   removePhotosFromMeetup,
   deleteMeetup

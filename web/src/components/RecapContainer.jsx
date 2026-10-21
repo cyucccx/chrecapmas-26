@@ -1,8 +1,11 @@
+import SlideLoadingGate from './SlideLoadingGate';
 import { useState, useCallback, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Camera, Pause } from 'lucide-react';
 import { IntroSlide, StatSlide, SummarySlide, DetailSlide, PhotoCollageSlide, DefaultSlide } from './slides';
-import { getPhotoSources } from '../utils/photoSources';
+import { loadPhotoImage } from '../utils/loadPhoto';
+import { drawSlideBackground } from '../utils/drawRecapBackground.js';
+import { drawPhotoCollageSlide } from '../utils/drawPhotoCollage.js';
 
 const SLIDE_DURATION = 5;
 const LONG_PRESS_DELAY = 320;
@@ -13,59 +16,6 @@ function clamp(value, min, max) {
 
 function getFont(size, weight = 800, family = 'Inter, system-ui, sans-serif') {
     return `${weight} ${size}px ${family}`;
-}
-
-function drawLinearGradient(context, width, height, colors) {
-    const gradient = context.createLinearGradient(0, 0, width, height);
-    colors.forEach(([stop, color]) => gradient.addColorStop(stop, color));
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-}
-
-function drawSlideBackground(context, width, height, type) {
-    context.fillStyle = '#111827';
-    context.fillRect(0, 0, width, height);
-
-    if (type === 'stat') {
-        drawLinearGradient(context, width, height, [
-            [0, '#f59e0b'],
-            [0.48, '#92400e'],
-            [1, '#2563eb'],
-        ]);
-    } else if (type === 'detail') {
-        drawLinearGradient(context, width, height, [
-            [0, '#0ea5e9'],
-            [0.54, '#0f766e'],
-            [1, '#0f172a'],
-        ]);
-    } else if (type === 'summary') {
-        drawLinearGradient(context, width, height, [
-            [0, '#18181b'],
-            [0.45, '#422006'],
-            [1, '#075985'],
-        ]);
-    } else if (type === 'default') {
-        context.fillStyle = '#172033';
-        context.fillRect(0, 0, width, height);
-    } else {
-        drawLinearGradient(context, width, height, [
-            [0, '#14b8a6'],
-            [0.54, '#be123c'],
-            [1, '#111827'],
-        ]);
-    }
-
-    const shade = context.createLinearGradient(0, 0, 0, height);
-    shade.addColorStop(0, 'rgba(0, 0, 0, 0.10)');
-    shade.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
-    context.fillStyle = shade;
-    context.fillRect(0, 0, width, height);
-
-    const glow = context.createRadialGradient(width / 2, height * 1.04, 0, width / 2, height * 1.04, width * 0.7);
-    glow.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    context.fillStyle = glow;
-    context.fillRect(0, 0, width, height);
 }
 
 function wrapText(context, text, maxWidth) {
@@ -139,48 +89,11 @@ function drawStageLines(context, width, currentIndex, total) {
     }
 }
 
-function loadImage(url) {
-    return new Promise((resolve, reject) => {
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        image.onload = () => resolve(image);
-        image.onerror = reject;
-        image.src = url;
-    });
-}
-
-async function loadPhotoImage(photo) {
-    const sources = getPhotoSources(photo);
-    let lastError = null;
-
-    for (const source of sources) {
-        try {
-            return await loadImage(source);
-        } catch (err) {
-            lastError = err;
-        }
-    }
-
-    throw lastError || new Error('Photo has no usable source.');
-}
-
-function drawImageCover(context, image, x, y, width, height) {
-    const imageRatio = image.width / image.height;
-    const targetRatio = width / height;
-    let sourceWidth = image.width;
-    let sourceHeight = image.height;
-    let sourceX = 0;
-    let sourceY = 0;
-
-    if (imageRatio > targetRatio) {
-        sourceWidth = image.height * targetRatio;
-        sourceX = (image.width - sourceWidth) / 2;
-    } else {
-        sourceHeight = image.width / targetRatio;
-        sourceY = (image.height - sourceHeight) / 2;
-    }
-
-    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+function drawImageContain(context, image, x, y, width, height) {
+    const scale = Math.min(width / image.width, height / image.height);
+    const imageWidth = image.width * scale;
+    const imageHeight = image.height * scale;
+    context.drawImage(image, x + (width - imageWidth) / 2, y + (height - imageHeight) / 2, imageWidth, imageHeight);
 }
 
 function drawRotatedPhotoFrame(context, image, frame) {
@@ -207,7 +120,7 @@ function drawRotatedPhotoFrame(context, image, frame) {
     context.beginPath();
     context.roundRect(imageInset, imageInset, width - imageInset * 2, imageHeight, 4);
     context.clip();
-    drawImageCover(context, image, imageInset, imageInset, width - imageInset * 2, imageHeight);
+    drawImageContain(context, image, imageInset, imageInset, width - imageInset * 2, imageHeight);
     context.restore();
 
     context.fillStyle = '#4b3b2f';
@@ -216,72 +129,6 @@ function drawRotatedPhotoFrame(context, image, frame) {
     context.textBaseline = 'middle';
     context.fillText(caption || 'meetup', width / 2, height - captionHeight / 2, width - imageInset * 2);
     context.restore();
-}
-
-async function drawPhotoCollageSlide(context, width, height, slide) {
-    drawLinearGradient(context, width, height, [
-        [0, '#111827'],
-        [0.5, '#7c2d12'],
-        [1, '#0f172a'],
-    ]);
-
-    context.fillStyle = 'rgba(255, 246, 214, 0.92)';
-    context.beginPath();
-    context.roundRect(width * 0.07, height * 0.12, width * 0.86, height * 0.78, 18);
-    context.fill();
-
-    drawCenteredText(context, slide.title || 'Your Photo Wall', {
-        x: width / 2,
-        y: height * 0.18,
-        maxWidth: width * 0.78,
-        size: clamp(width * 0.075, 30, 54),
-        weight: 950,
-        color: '#27170f',
-        maxLines: 2,
-    });
-
-    const photos = (slide.photos || []).slice(0, 9);
-    const loadedPhotos = await Promise.allSettled(photos.map((photo) => loadPhotoImage(photo)));
-    const images = loadedPhotos
-        .map((result, index) => (result.status === 'fulfilled' ? { image: result.value, photo: photos[index] } : null))
-        .filter(Boolean);
-    const gridTop = height * 0.28;
-    const gridLeft = width * 0.14;
-    const gridWidth = width * 0.72;
-    const gridHeight = height * 0.52;
-    const columns = images.length <= 4 ? 2 : 3;
-    const rows = Math.ceil(Math.max(images.length, 1) / columns);
-    const gap = width * 0.025;
-    const cardWidth = (gridWidth - gap * (columns - 1)) / columns;
-    const cardHeight = Math.min((gridHeight - gap * (rows - 1)) / rows, cardWidth * 1.22);
-    const rotations = [-5, 4, -2, 6, -4, 3, -6, 5, -3];
-
-    images.forEach(({ image, photo }, index) => {
-        const row = Math.floor(index / columns);
-        const col = index % columns;
-        const x = gridLeft + col * (cardWidth + gap);
-        const y = gridTop + row * (cardHeight + gap);
-
-        drawRotatedPhotoFrame(context, image, {
-            x,
-            y,
-            width: cardWidth,
-            height: cardHeight,
-            rotation: rotations[index % rotations.length],
-            caption: photo.date || photo.type || 'meetup',
-        });
-    });
-
-    if (images.length === 0) {
-        drawCenteredText(context, 'Photos could not be loaded', {
-            x: width / 2,
-            y: height * 0.52,
-            maxWidth: width * 0.72,
-            size: clamp(width * 0.045, 18, 26),
-            weight: 850,
-            color: '#27170f',
-        });
-    }
 }
 
 async function drawCurrentSlide(context, width, height, slide) {
@@ -297,37 +144,35 @@ async function drawCurrentSlide(context, width, height, slide) {
     drawSlideBackground(context, width, height, type);
 
     if (type === 'stat') {
-        drawCenteredText(context, slide.title, {
-            x: centerX,
-            y: height * 0.34,
-            maxWidth: Math.min(maxTextWidth, 620),
-            size: clamp(width * 0.052, 22, 34),
-            weight: 800,
-            color: 'rgba(255, 255, 255, 0.84)',
-            maxLines: 2,
-        });
-
-        drawCenteredText(context, slide.count || '', {
-            x: centerX,
-            y: height * 0.48,
-            maxWidth: maxTextWidth,
-            size: clamp(width * 0.24, 92, 176),
-            weight: 950,
-            lineHeight: clamp(width * 0.20, 84, 150),
-            maxLines: 1,
-        });
-
-        drawCenteredText(context, slide.label, {
-            x: centerX,
-            y: height * 0.62,
-            maxWidth: maxTextWidth,
-            size: clamp(width * 0.085, 32, 62),
-            weight: 850,
-            maxLines: 3,
-        });
+        drawCenteredText(context, slide.title, { x: centerX, y: height * 0.19, maxWidth: width - 50, size: 30, color: '#fff4d9' });
+        const cardWidth = Math.min(width * 0.5, 215);
+        const cardHeight = Math.min(height * 0.29, 240);
+        let image;
+        if (slide.photo) image = await loadPhotoImage(slide.photo);
+        if (image) drawRotatedPhotoFrame(context, image, { x: centerX - cardWidth / 2, y: height * 0.26, width: cardWidth, height: cardHeight, rotation: -3, caption: slide.label });
+        else drawCenteredText(context, slide.label, { x: centerX, y: height * 0.42, maxWidth: width - 60, size: 48, color: '#f2d7a0' });
+        drawCenteredText(context, `${slide.label} · ${slide.count} 次`, { x: centerX, y: height * 0.68, maxWidth: width - 50, size: 32, color: '#fff4d9' });
+        const ranking = slide.ranking?.total > 0 ? `全體前 ${slide.ranking.topPercent}% · ${slide.rankingLabel}` : `佔今年相聚的 ${slide.share}%`;
+        drawCenteredText(context, ranking, { x: centerX, y: height * 0.78, maxWidth: width - 50, size: 21, color: '#f2d7a0' });
         return;
     }
 
+    if (type === 'detail' && slide.friend) {
+        drawCenteredText(context, slide.title, { x: centerX, y: height * 0.18, maxWidth: width - 50, size: 30, color: '#fff4d9' });
+        drawCenteredText(context, `${slide.friend} × ${slide.self}`, { x: centerX, y: height * 0.32, maxWidth: width - 50, size: 32, color: '#f2d7a0' });
+        drawCenteredText(context, `in ${slide.year}`, { x: centerX, y: height * 0.43, maxWidth: width - 50, size: 28 });
+        drawCenteredText(context, `見面 ${slide.count} 次`, { x: centerX, y: height * 0.52, maxWidth: width - 50, size: 32 });
+        if (slide.activity) drawCenteredText(context, `最常一起 ${slide.activity}`, { x: centerX, y: height * 0.6, maxWidth: width - 50, size: 25 });
+        const photos = slide.photos || [];
+        const cardWidth = Math.min((width - 60) / Math.max(photos.length, 1), 130);
+        for (const [index, photo] of photos.entries()) {
+            {
+                const image = await loadPhotoImage(photo);
+                drawRotatedPhotoFrame(context, image, { x: centerX - photos.length * cardWidth / 2 + index * cardWidth, y: height * 0.69, width: cardWidth - 6, height: cardWidth * 1.1, rotation: index % 2 ? 4 : -3, caption: photo.type });
+            }
+        }
+        return;
+    }
     if (type === 'detail') {
         drawCenteredText(context, slide.title, {
             x: centerX,
@@ -363,22 +208,41 @@ async function drawCurrentSlide(context, width, height, slide) {
     }
 
     if (type === 'summary') {
-        const gradient = context.createLinearGradient(centerX - maxTextWidth / 2, 0, centerX + maxTextWidth / 2, 0);
-        gradient.addColorStop(0, '#facc15');
-        gradient.addColorStop(0.48, '#fb7185');
-        gradient.addColorStop(1, '#38bdf8');
-
-        drawCenteredText(context, slide.title || 'See you next time', {
-            x: centerX,
-            y: height * 0.49,
-            maxWidth: maxTextWidth,
-            size: clamp(width * 0.11, 44, 86),
-            weight: 900,
-            color: gradient,
-            lineHeight: clamp(width * 0.11, 46, 88),
-            maxLines: 3,
-        });
+        drawCenteredText(context, `WITH LOVE · ${slide.year}`, { x: centerX, y: height * .28, maxWidth: maxTextWidth, size: 14, color: '#e8ca91' });
+        drawCenteredText(context, '✧', { x: centerX, y: height * .37, maxWidth: maxTextWidth, size: 64, color: '#e8ca91' });
+        drawCenteredText(context, slide.title || 'Merry Christmas', { x: centerX, y: height * .49, maxWidth: width * .85, size: clamp(width * .13, 48, 90), color: '#fff0cc', maxLines: 2 });
+        drawCenteredText(context, slide.description, { x: centerX, y: height * .65, maxWidth: width * .78, size: 20, color: '#f5dfb5', lineHeight: 34 });
+        drawCenteredText(context, '聖誕快樂，明年見。', { x: centerX, y: height * .78, maxWidth: maxTextWidth, size: 14, color: '#d4ba87' });
         return;
+    }
+
+    if (type === 'intro' && slide.photos?.length) {
+        const results = await Promise.allSettled(slide.photos.map(loadPhotoImage));
+        const images = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+        if (images.length) {
+            const gap = clamp(width * .025, 10, 24);
+            const availableWidth = width * 1.16 - gap * 2;
+            const columnWidths = [1.05, 1.45, .9].map((weight) => availableWidth * weight / 3.4);
+            let columnX = -width * .08;
+            for (let column = 0; column < 3; column += 1) {
+                const columnWidth = columnWidths[column];
+                let y = -height * .15;
+                let row = 0;
+                while (y < height) {
+                    const photoWidth = columnWidth * [1, .84, .94, 1, .88, .96][(row + column) % 6];
+                    const x = columnX + (row % 2 ? columnWidth - photoWidth : 0);
+                    const image = images[(row * 3 + column) % images.length];
+                    const photoHeight = photoWidth * image.height / image.width;
+                    drawImageContain(context, image, x, y, photoWidth, photoHeight);
+                    y += photoHeight + 14;
+                    row += 1;
+                }
+                columnX += columnWidth + gap;
+            }
+            const shade = context.createLinearGradient(0, 0, 0, height);
+            [[0, '#00000055'], [.45, '#00000088'], [.75, '#00000077'], [1, '#00000055']].forEach(([stop, color]) => shade.addColorStop(stop, color));
+            context.fillStyle = shade; context.fillRect(0, 0, width, height);
+        }
     }
 
     drawCenteredText(context, slide.title || 'Your Meetup Recap', {
@@ -387,7 +251,7 @@ async function drawCurrentSlide(context, width, height, slide) {
         maxWidth: maxTextWidth,
         size: clamp(width * 0.11, 44, 86),
         weight: 900,
-        lineHeight: clamp(width * 0.108, 46, 84),
+        lineHeight: clamp(width * 0.11, 44, 86) * 1.22,
         maxLines: 3,
     });
 
@@ -403,6 +267,15 @@ async function drawCurrentSlide(context, width, height, slide) {
 }
 
 async function downloadSlideAsPng(slide, currentIndex, totalSlides, fileName) {
+    const visibleCollage = document.querySelector('[data-photo-collage-canvas]');
+    if (slide.type === 'photo-collage') {
+        if (!visibleCollage || visibleCollage.dataset.ready !== 'true') throw new Error('照片牆尚未載入完成，請稍後再儲存。');
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = visibleCollage.toDataURL('image/png');
+        link.click();
+        return;
+    }
     const width = window.innerWidth;
     const height = window.innerHeight;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
@@ -427,6 +300,10 @@ const RecapContainer = ({ slides, onClose }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+    const [readyIndex, setReadyIndex] = useState(null);
+    const handleSlideStatus = useCallback((index, ready) => { setReadyIndex(ready ? index : null); }, []);
+    const isLoadingSlide = readyIndex !== currentIndex;
     const pressTimerRef = useRef(null);
     const longPressRef = useRef(false);
 
@@ -496,6 +373,7 @@ const RecapContainer = ({ slides, onClose }) => {
 
         setIsPaused(true);
         setIsSaving(true);
+        setSaveError('');
 
         try {
             await downloadSlideAsPng(
@@ -504,6 +382,8 @@ const RecapContainer = ({ slides, onClose }) => {
                 slides.length,
                 `ch-recap-${String(currentIndex + 1).padStart(2, '0')}.png`,
             );
+        } catch (error) {
+            setSaveError(error.message || '圖片儲存失敗，請稍後再試。');
         } finally {
             setIsSaving(false);
             setIsPaused(false);
@@ -526,8 +406,8 @@ const RecapContainer = ({ slides, onClose }) => {
 
     return (
         <div
-            className={`recap-shell ${isPaused ? 'is-paused' : ''}`}
-            style={{ '--slide-duration': `${SLIDE_DURATION}s` }}
+            className={`recap-shell ${isPaused ? 'is-paused' : ''} ${isLoadingSlide ? 'is-loading-slide' : ''}`}
+            style={{ '--slide-duration': `${currentData.duration || SLIDE_DURATION}s` }}
         >
 
             {/* IG-style Stage Lines (Progress Bars) */}
@@ -538,7 +418,7 @@ const RecapContainer = ({ slides, onClose }) => {
                             key={`${currentIndex}-${idx}`}
                             className={`stage-line__fill ${idx === currentIndex ? 'is-active' : ''}`}
                             onAnimationEnd={() => {
-                                if (idx === currentIndex && !isPaused) nextSlide();
+                                if (idx === currentIndex && !isPaused && !isLoadingSlide) nextSlide();
                             }}
                         />
                     </div>
@@ -551,11 +431,13 @@ const RecapContainer = ({ slides, onClose }) => {
                 aria-label="Save current page as photo"
                 title="Save current page as photo"
                 onClick={handleSaveCurrentPage}
-                disabled={isSaving}
+                disabled={isSaving || isLoadingSlide}
                 data-capture-exclude="true"
             >
                 <Camera size={19} aria-hidden="true" />
             </button>
+
+            {saveError && <div className="recap-save-error" role="alert" data-capture-exclude="true">{saveError}<button type="button" onClick={() => setSaveError('')}>關閉</button></div>}
 
             {/* Main Slide Area */}
             <AnimatePresence mode="wait">
@@ -571,7 +453,7 @@ const RecapContainer = ({ slides, onClose }) => {
                     onPointerCancel={handlePointerCancel}
                     onPointerLeave={handlePointerCancel}
                 >
-                    <SlideComponent data={currentData} />
+                    <SlideLoadingGate data={currentData} index={currentIndex} onStatus={handleSlideStatus}><SlideComponent data={currentData} /></SlideLoadingGate>
                 </Motion.div>
             </AnimatePresence>
         </div>
