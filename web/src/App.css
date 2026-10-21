@@ -648,3 +648,8 @@
 #root { min-height: 100svh; min-height: 100dvh; }
 .app-state, .recap-shell, .auth-screen { width: 100%; height: 100svh; height: 100dvh; min-height: 0; }
 body { min-height: 100svh; min-height: 100dvh; }
+
+.data-loading-state { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 360px; line-height: 1.7; }
+.data-loading-state .slide-loading-spinner { border-color: #fff3; border-top-color: #e8ca91; }
+.data-loading-state p { margin: 0; }
+.data-loading-state button { background: #375749; color: #fff0d6; }

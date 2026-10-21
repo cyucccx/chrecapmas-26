@@ -5,6 +5,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { withTimeout } from '../utils/withTimeout.js';
 import { auth, db, getFirebaseConfigError, googleProvider } from '../firebase';
 
 async function emailExistsInMeetups(userEmail) {
@@ -16,7 +17,7 @@ async function emailExistsInMeetups(userEmail) {
     where('visibleToEmails', 'array-contains', userEmail.toLowerCase()),
     limit(1),
   );
-  const snapshot = await getDocs(meetupAccessQuery);
+  const snapshot = await withTimeout(getDocs(meetupAccessQuery), 20000, '驗證回顧存取權限逾時，請檢查網路後重新登入。');
 
   return !snapshot.empty;
 }

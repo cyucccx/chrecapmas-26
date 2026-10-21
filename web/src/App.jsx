@@ -13,7 +13,7 @@ function App() {
     signIn,
     signOutUser,
   } = useAuth();
-  const { data, loading, error } = useRecapData('meetups', {
+  const { data, loading, error, retry } = useRecapData('meetups', {
     enabled: Boolean(user && isAuthorized),
     user,
   });
@@ -55,11 +55,11 @@ function App() {
     );
   }
 
-  if (loading) return <div className="app-state">Loading your recap...</div>;
+  if (loading) return <div className="app-state"><div className="data-loading-state" role="status"><span className="slide-loading-spinner" aria-hidden="true" /><p>正在讀取你的年度回顧…</p></div></div>;
   if (error) {
     return (
       <div className="app-state app-state--error">
-        <p>{error}</p>
+        <section className="data-loading-state"><p role="alert">{error}</p><button type="button" onClick={retry}>重新讀取</button><button type="button" onClick={signOutUser}>重新登入</button></section>
       </div>
     );
   }

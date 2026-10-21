@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db, getFirebaseConfigError } from '../firebase';
+import { withTimeout } from '../utils/withTimeout.js';
 import { buildMeetupSlides, getTimestampMillis } from '../utils/recapData.js';
 
 function isPlaceholderConfig() {
@@ -23,11 +24,12 @@ async function getCurrentParticipantNames(userEmail) {
   if (!userEmail) return {};
 
   try {
-    const profileSnapshot = await getDoc(doc(db, 'participantProfiles', userEmail));
+    const profileSnapshot = await withTimeout(getDoc(doc(db, 'participantProfiles', userEmail)), 20000, '讀取帳號資料逾時，請檢查手機網路後重試。');
     return profileSnapshot.exists()
       ? profileSnapshot.data()
       : {};
   } catch (err) {
+    if (err.code === 'recap/timeout') throw err;
     console.warn('Unable to read participant profile. Continuing without self-name filtering.', err);
     return {};
   }
@@ -57,6 +59,8 @@ export function useRecapData(collectionName = 'meetups', options = {}) {
   const data = useMemo(() => source ? normalizeSlides(collectionName, source.items, source.options) : [], [collectionName, source]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((value) => value + 1);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,14 +85,15 @@ export function useRecapData(collectionName = 'meetups', options = {}) {
 
         const collectionRef = collection(db, collectionName);
         const userEmail = user?.email?.toLowerCase();
-        const profile = collectionName === 'meetups'
-          ? await getCurrentParticipantNames(userEmail)
-          : {};
+        const [profile, meetupSnapshot] = await Promise.all([
+          collectionName === 'meetups' ? getCurrentParticipantNames(userEmail) : Promise.resolve({}),
+          withTimeout(getDocs(collectionName === 'meetups' && userEmail
+            ? query(collectionRef, where('visibleToEmails', 'array-contains', userEmail))
+            : collectionRef), 20000, '讀取相聚紀錄逾時，請檢查手機網路、VPN 或內容阻擋器後重試。'),
+        ]);
         const mappedNames = getProfileParticipantNames(profile);
         const currentParticipantNames = mappedNames.length ? mappedNames : [user?.displayName].filter(Boolean);
-        const snapshots = collectionName === 'meetups' && userEmail
-          ? [await getDocs(query(collectionRef, where('visibleToEmails', 'array-contains', userEmail)))]
-          : [await getDocs(collectionRef)];
+        const snapshots = [meetupSnapshot];
         const items = dedupeById(snapshots.flatMap((snapshot) => (
           snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
         )))
@@ -117,7 +122,7 @@ export function useRecapData(collectionName = 'meetups', options = {}) {
     return () => {
       cancelled = true;
     };
-  }, [collectionName, enabled, user]);
+  }, [collectionName, enabled, user, attempt]);
 
-  return { data, loading, error };
+  return { data, loading, error, retry };
 }
