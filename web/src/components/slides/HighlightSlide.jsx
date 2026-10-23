@@ -1,7 +1,8 @@
+import ViewportFit from '../ViewportFit';
 import RecapImage from '../photos/RecapImage';
 
 export default function HighlightSlide({ data }) {
-    return <div className="highlight-stage">
+    return <div className="highlight-stage"><ViewportFit>
         <article className="highlight-page">
             <p className="highlight-page__kicker reveal-element">Our {data.year} Highlights</p>
             <h2 className="reveal-element">{data.title}</h2>
@@ -11,5 +12,5 @@ export default function HighlightSlide({ data }) {
             {data.participants?.length > 0 && <p className="highlight-page__meta reveal-element">{data.participants.join('、')}</p>}
             <p className="highlight-page__description reveal-element">{data.description || (data.photo ? '這次相聚尚未填寫描述。' : '')}</p>
         </article>
-    </div>;
+    </ViewportFit></div>;
 }

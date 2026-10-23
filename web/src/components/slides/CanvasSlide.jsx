@@ -63,7 +63,7 @@ const CanvasSlide = ({ data, renderer = drawPhotoCollageSlide, revealDuration = 
                     revealOpacity: duration ? Math.min(1, elapsed / duration) : 1,
                     carouselFrame: interval ? getFrame() : { previous: 0, current: 0, progress: 1 },
                 };
-                height = renderer.getContentHeight?.(context, width, viewportHeight, data, safeArea) || viewportHeight;
+                height = viewportHeight;
                 buffer.height = Math.ceil(height * ratio);
                 context.scale(ratio, ratio);
                 await renderer(context, width, height, data, safeArea);

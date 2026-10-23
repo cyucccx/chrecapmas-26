@@ -6,13 +6,14 @@ function statLayout(width, viewportHeight, slide, { safeTop = 0, safeBottom = 0 
     const isCompanion = slide.presentation === 'avatar';
     const left = Math.max(22, (width - 740) / 2);
     const contentWidth = width - left * 2;
-    const top = Math.max(64, safeTop + 48);
-    const radius = Math.max(14, Math.min(contentWidth * .16, (viewportHeight - top - safeBottom) * .09));
-    const avatarY = top + (isCompanion ? 154 : 100) + radius;
-    const gridTop = isCompanion ? avatarY + radius + 20 : top + 148;
-    const height = Math.max(viewportHeight, gridTop + 180 + Math.max(64, safeBottom + 34));
-    const gridBottom = height - Math.max(64, safeBottom + 34);
-    return { isCompanion, left, contentWidth, top, radius, avatarY, gridTop, gridBottom, height };
+    const density = Math.min(1, Math.max(.4, (viewportHeight - safeTop - safeBottom) / 700));
+    const top = Math.max(viewportHeight < 650 ? 48 : 64, safeTop + 32);
+    const radius = Math.max(14, Math.min(contentWidth * .16, (viewportHeight - top - safeBottom) * .09)) * density;
+    const avatarY = top + (isCompanion ? 154 : 100) * density + radius;
+    const gridTop = isCompanion ? avatarY + radius + 20 * density : top + 148 * density;
+    const height = viewportHeight;
+    const gridBottom = height - Math.max(44, safeBottom + 24);
+    return { isCompanion, left, contentWidth, top, radius, avatarY, gridTop, gridBottom, height, density };
 
 }
 
@@ -24,22 +25,22 @@ export async function drawActivityStat(context, width, height, slide, { safeTop 
     const avatar = slide.presentation === 'avatar' && slide.avatar
         ? await loadPhotoImage(slide.avatar).catch(() => null) : null;
     drawSlideBackground(context, width, height);
-    const { left, contentWidth, top, isCompanion, radius, avatarY, gridTop, gridBottom } = statLayout(width, viewportHeight, slide, { safeTop, safeBottom });
+    const { left, contentWidth, top, isCompanion, radius, avatarY, gridTop, gridBottom, density } = statLayout(width, viewportHeight, slide, { safeTop, safeBottom });
     const clamp = (value) => Math.max(0, Math.min(1, value));
     const contentOpacity = isCompanion ? clamp((revealOpacity - .65) / .35) : revealOpacity;
     const avatarOpacity = clamp(revealOpacity / .18);
     const text = (value, y, size, color = theme.colors.text, opacity = contentOpacity) => {
         context.fillStyle = color;
-        context.font = canvasFont(size, 800);
+        context.font = canvasFont(size * Math.max(.82, Math.sqrt(density)), 800);
         context.textAlign = 'center'; context.textBaseline = 'middle';
         context.globalAlpha = opacity;
         context.fillText(value, width / 2, y + 10 * (1 - opacity), contentWidth);
         context.globalAlpha = 1;
     };
     text(`chRECAPmas ${slide.year}`, top, 14, theme.colors.accent);
-    text(slide.title, top + 38, Math.min(theme.sizes.title, width * .065));
-    text(`${slide.label} · ${slide.count} 次`, top + 84, Math.min(24, width * .06), theme.colors.accent);
-    text(`佔我們總見面次數的 ${slide.share}%`, top + 116, 16, theme.colors.muted);
+    text(slide.title, top + 38 * density, Math.min(theme.sizes.title, width * .065));
+    text(`${slide.label} · ${slide.count} 次`, top + 84 * density, Math.min(24, width * .06), theme.colors.accent);
+    text(`佔我們總見面次數的 ${slide.share}%`, top + 116 * density, 16, theme.colors.muted);
     if (isCompanion) {
         const travel = clamp((revealOpacity - .25) / .4);
         const eased = travel * travel * (3 - 2 * travel);
