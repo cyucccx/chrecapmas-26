@@ -36,7 +36,6 @@ async function getTopFriends() {
         frequency[name] = (frequency[name] || 0) + 1;
       });
     });
-    console.log(frequency);
 
     return Object.entries(frequency)
       .sort(([, a], [, b]) => b - a)

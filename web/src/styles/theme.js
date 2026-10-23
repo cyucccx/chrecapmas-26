@@ -4,7 +4,7 @@ export const theme = {
         background: '#14392f', text: '#fff0d6', muted: '#d9c49c', accent: '#edcc8d',
         red: '#8e2538', surface: '#214d3b', ink: '#873e48',
     },
-    sizes: { kicker: 10, title: 28, body: 16, caption: 11, metric: 34 },
+    sizes: { kicker: 14, title: 28, caption: 13, metric: 34 },
 };
 
 export function canvasFont(size, weight = 650) {

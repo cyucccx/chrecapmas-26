@@ -6,4 +6,3 @@ node_modules
 !package-lock.json
 
 # Public annual aggregate used by the recap build
-!web/src/data/annualTotals.json

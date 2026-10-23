@@ -349,7 +349,7 @@ async function handleEvent(event) {
     }
     
     // Ask for more
-    const topFriends = await getTopFriends(userId);
+    const topFriends = await getTopFriends();
     const remainingFriends = topFriends.filter(n => !state.data.participants.includes(n));
     
     const quickReplyItems = remainingFriends.map(name => ({
