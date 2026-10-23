@@ -20,8 +20,8 @@ export default function SlideLoadingGate({ data, index, onStatus, children }) {
                 return;
             }
             if (canvas && canvas.dataset.ready !== 'true') return;
-            if (content.querySelector('.photo-placeholder')) return;
-            const images = [...content.querySelectorAll('img')];
+            if ([...content.querySelectorAll('.photo-placeholder')].some((node) => !node.closest('[data-deferred-photo]'))) return;
+            const images = [...content.querySelectorAll('img')].filter((node) => !node.closest('[data-deferred-photo]'));
             if (images.some((image) => !image.complete || !image.naturalWidth)) return;
             checking = true;
             Promise.all(images.map((image) => image.decode?.())).then(() => {
@@ -32,7 +32,7 @@ export default function SlideLoadingGate({ data, index, onStatus, children }) {
                 onStatus(index, true);
             }).catch(() => { if (active) setState({ ready: false, error: '照片解碼失敗，請重試。' }); });
         };
-        const photos = [...(data.photos || []), ...(data.photo ? [data.photo] : [])];
+        const photos = [...(data.deferPhotos ? [] : data.photos || []), ...(data.photo ? [data.photo] : [])];
         Promise.all(photos.map(loadPhotoImage)).then(() => {
             if (!active) return;
             observer = new MutationObserver(check);
@@ -45,9 +45,9 @@ export default function SlideLoadingGate({ data, index, onStatus, children }) {
     }, [data, index, onStatus, attempt]);
     return <>
         <div ref={contentRef} className={`slide-loading-content ${state.ready ? 'is-ready' : ''}`} aria-hidden={!state.ready} inert={!state.ready} key={attempt}>{children}</div>
-        {!state.ready && <div className="slide-loading-screen" role={state.error ? 'alert' : 'status'} aria-live="polite" data-capture-exclude="true">
+        {!state.ready && <div className="slide-loading-screen" role={state.error ? 'alert' : 'status'} aria-live="polite" data-slide-control="true">
             {!state.error && <span className="slide-loading-spinner" aria-hidden="true" />}
-            <p>{state.error || '正在準備你的回憶…'}</p>
+            <p>{state.error || 'Your chRECAPmas is loading...'}</p>
             {state.error && <button type="button" onClick={() => { setState({ ready: false, error: '' }); setAttempt((value) => value + 1); }}>重新載入照片</button>}
         </div>}
     </>;

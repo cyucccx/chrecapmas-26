@@ -9,7 +9,7 @@
     "sync:visibility": "node src/scripts/syncVisibleToEmails.js",
     "sync:photos": "node src/scripts/syncPhotosToMeetups.js",
     "cleanup:orphan-photos": "node src/scripts/cleanupOrphanPhotos.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/*.test.js",
     "sync:rankings": "node src/scripts/syncAnnualRankings.js"
   },
   "keywords": [],

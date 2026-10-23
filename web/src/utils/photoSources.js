@@ -1,4 +1,4 @@
-export function getBucketFromDownloadUrl(url) {
+function getBucketFromDownloadUrl(url) {
   const source = String(url || '');
   const match = source.match(/\/b\/([^/]+)\/o\//) || source.match(/^gs:\/\/([^/]+)/) || source.match(/^https:\/\/storage\.googleapis\.com\/([^/]+)/);
   return match ? decodeURIComponent(match[1]) : '';

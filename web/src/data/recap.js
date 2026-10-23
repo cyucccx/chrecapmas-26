@@ -1,5 +1,4 @@
-import annualTotals from '../data/annualTotals.json' with { type: 'json' };
-import { normalizePhoto } from './photoSources.js';
+import { normalizePhoto } from '../utils/photoSources.js';
 
 export function selectRandomPhotos(photos, limit = 24, random = Math.random) {
   const unique = [...new Map(photos.map((photo) => [photo.storagePath || photo.url || photo.id, photo])).values()];
@@ -10,8 +9,8 @@ export function selectRandomPhotos(photos, limit = 24, random = Math.random) {
   return unique.slice(0, limit);
 }
 
-export function buildAnnualHighlights(photos, selections = [], meetups = []) {
-  const titles = ['最好玩的一次相聚', '最奇特的一次相聚', '吃最貴的一餐'];
+function buildAnnualHighlights(photos, selections = [], meetups = []) {
+  const titles = ['Most Fun', 'Most Unusual', 'Most Fancy'];
   const shuffled = selectRandomPhotos(photos, photos.length);
   const used = new Set();
   return titles.map((title, index) => {
@@ -27,10 +26,10 @@ export function buildAnnualHighlights(photos, selections = [], meetups = []) {
         caption: meetup ? '此活動尚未附上照片' : '找不到指定活動，請確認 ID 與存取權限' };
     }
     const photo = manual || shuffled.find((candidate) => !used.has(candidate));
-    if (!photo) return null;
+    if (!photo) return { title: selected?.title || title, photo: null, placeholder: true, caption: '尚未選擇照片' };
     used.add(photo);
     return { title: selected?.title || title, photo, placeholder: !manual, caption: selected?.caption || '' };
-  }).filter(Boolean);
+  });
 }
 
 function getTopEntry(items) {
@@ -63,63 +62,80 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
   if (currentParticipantNames.length) items = items.filter((item) => (item.participants || [item.friend_name]).some((name) => currentParticipantNames.includes(name)));
   if (!items.length) return [];
   const ranking = profile.annualRankings?.[year];
-  const companionCounts = {};
-  const typeCounts = {};
+  const companionDays = {};
+  const activityDays = {};
   const currentParticipantSet = new Set(currentParticipantNames);
   const photos = [];
 
   items.forEach((item) => {
+    const day = getMeetingDate(item);
     const participants = item.participants || (item.friend_name ? [item.friend_name] : []);
     participants.forEach((name) => {
       if (!currentParticipantSet.has(name)) {
-        companionCounts[name] = (companionCounts[name] || 0) + 1;
+        if (day) (companionDays[name] ||= new Set()).add(day);
       }
     });
 
     if (item.type) {
-      typeCounts[item.type] = (typeCounts[item.type] || 0) + 1;
+      if (day) (activityDays[item.type] ||= new Set()).add(day);
     }
 
     photos.push(...getMeetupPhotos(item, participants));
   });
 
-  const topCompanion = getTopEntry(companionCounts);
-  const topType = getTopEntry(typeCounts);
-  const activityPhoto = photos.find((photo) => photo.type === topType?.[0]);
+  const topCompanion = getTopEntry(Object.fromEntries(Object.entries(companionDays).map(([name, days]) => [name, days.size])));
+  const topType = getTopEntry(Object.fromEntries(Object.entries(activityDays).map(([name, days]) => [name, days.size])));
   const legacy = profile.annualHighlights?.[year] || [];
-  const selections = ['topFunniestMeetupId', 'topWeirdMeetupId', 'topExpensiveMeetupId'].map((key, index) => (
-    typeof profile[key] === 'string' && profile[key].trim() ? { meetupId: profile[key].trim() } : legacy[index]
-  ));
+  const highlightIds = [profile.topFunniestMeetupId, profile.topWeirdMeetupId, (typeof profile.topFancyMeetupId === 'string' && profile.topFancyMeetupId.trim() ? profile.topFancyMeetupId : profile.topExpensiveMeetupId)];
+  const selections = highlightIds.map((id, index) => typeof id === 'string' && id.trim() ? { meetupId: id.trim() } : legacy[index]);
   const highlights = buildAnnualHighlights(photos, selections, items);
   const friendPhotos = photos.filter((photo) => photo.participants.includes(topCompanion?.[0]));
+  const meetingCount = new Set(items.map(getMeetingDate).filter(Boolean)).size;
+  const annualMeetingStats = {
+    count: meetingCount,
+    daysInYear: (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000,
+    meetingRank: ranking?.basis === 'distinct-days' && ranking?.population === 'all-participants' && ranking.count === meetingCount ? ranking.meetups : null,
+  };
   return [
-    { id: 'intro', title: '把這一年，\n再過一次。', type: 'intro', photos: photos.slice(0, 18), description: `${year} · ${items.length} 次相聚，每一次都值得收藏。` },
+    { id: 'intro', title: `My ${year}\nwith You`, type: 'intro', photos: photos.slice(0, 18), description: `屬於你和我的 ${year} Christmas Recap` },
+    {
+      id: 'meeting-overview', type: 'meeting-overview', title: '這一年，我們見了⋯⋯', year,
+      ...annualMeetingStats,
+      photos: [...new Map(photos.map((photo) => [photo.storagePath || photo.url || photo.id, photo])).values()],
+      deferPhotos: true,
+    },
     topType && {
-      id: 'top-type', title: '最常做的活動', type: 'stat', count: topType[1],
-      label: topType[0], photo: activityPhoto, year,
+      id: 'top-type', title: '我們最常一起⋯⋯', type: 'stat', count: topType[1],
+      label: topType[0], year,
       photos: selectRandomPhotos(photos.filter((photo) => photo.type === topType[0]), 12),
-      share: Math.round(topType[1] / items.length * 100),
-      ranking: ranking?.activities?.[topType[0]], rankingLabel: '此活動次數排名',
+      share: Math.round(topType[1] / annualMeetingStats.count * 100),
     },
     topCompanion && {
-      id: 'top-companion', title: '最常一起玩的朋友', type: 'stat', count: topCompanion[1],
+      id: 'top-companion', title: '最常一起出現⋯⋯', type: 'stat', count: topCompanion[1],
       label: companionProfile?.userName?.trim() || topCompanion[0], year,
       avatar: companionProfile?.profilePhotoUrl?.trim() ? { url: companionProfile.profilePhotoUrl.trim() } : null,
       presentation: 'avatar',
       photos: selectRandomPhotos(friendPhotos, 6),
-      share: Math.round(topCompanion[1] / items.length * 100), ranking: ranking?.meetups, rankingLabel: '個人總相聚次數排名',
+      share: Math.round(topCompanion[1] / annualMeetingStats.count * 100),
     },
+    ...highlights.map((highlight, index) => ({
+      id: ['highlight-fun', 'highlight-unusual', 'highlight-fancy'][index],
+      type: 'highlight', year, title: highlight.title, photo: highlight.photo,
+      meetupId: highlight.photo?.meetupId || highlight.meetupId || null,
+      date: highlight.photo?.date || highlight.date || '',
+      description: highlight.photo?.description || highlight.description || '',
+      activity: highlight.photo?.type || '', participants: highlight.photo?.participants || [],
+      caption: highlight.caption || '', placeholder: highlight.placeholder,
+    })),
     {
       id: 'friend-memory', title: '我們的年度回憶', type: 'photo-collage', year,
-      friend: adminName, self: typeof profile.userName === 'string' && profile.userName.trim() ? profile.userName.trim() : currentParticipantNames[0] || '我', count: items.length,
+      friend: adminName, self: typeof profile.userName === 'string' && profile.userName.trim() ? profile.userName.trim() : currentParticipantNames[0] || '我',
       selfPhoto: typeof profile.profilePhotoUrl === 'string' && profile.profilePhotoUrl.trim() ? { url: profile.profilePhotoUrl.trim() } : null,
       adminPhoto: adminPhotoUrl ? { url: adminPhotoUrl } : null,
       activity: topType?.[0], activityCount: topType?.[1] || 0,
-      companion: topCompanion?.[0], companionCount: topCompanion?.[1] || 0,
-      meetingDays: new Set(items.map(getMeetingDate).filter(Boolean)).size,
-      daysInYear: (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000,
-      globalMeetups: ranking?.totals?.allMeetups || annualTotals[year]?.allMeetups || null,
-      totalsAsOf: ranking?.totals?.allMeetups ? ranking.generatedAt?.slice(0, 10) : annualTotals[year]?.asOf,
+      companion: companionProfile?.userName?.trim() || topCompanion?.[0], companionCount: topCompanion?.[1] || 0,
+      companionPhoto: topCompanion && companionProfile?.profilePhotoUrl?.trim() ? { url: companionProfile.profilePhotoUrl.trim() } : null,
+      ...annualMeetingStats,
       christmasWish: profile.christmasWish || profile.christmasWishes?.[year] || '謝謝你，讓這一年多了好多值得珍藏的回憶。',
       photos: highlights.map((highlight) => highlight.photo).filter(Boolean), highlights,
     },

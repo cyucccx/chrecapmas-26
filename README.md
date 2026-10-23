@@ -1,92 +1,84 @@
-# Line Bot Project
+# chRECAPmas 2026
 
-A @LINE bot for tracking friend meetups, now with a web dashboard.
+LINE Bot 記錄相聚活動與照片，React 網站依登入帳號產生個人年度回顧。
 
-## Project Structure
+## 開發與檢查
 
-- `bot/`: The NodeJS backend for the LINE Bot.
-- `web/`: The React frontend dashboard.
+```sh
+npm --prefix web ci
+npm --prefix bot ci
+npm --prefix web run dev
+npm --prefix bot run dev
+```
 
-## Getting Started
+環境設定沿用 `web/.env`、`bot/.env`；後端需要既有 Firebase Admin 與 LINE 憑證。
 
-### Prerequisites
+```sh
+npm --prefix web run lint
+npm --prefix web test
+npm --prefix bot test
+npm --prefix web run build
+```
 
-- Node.js installed.
-- Firebase project credentials.
+Cloudflare Pages 建置根目錄為 `web`，指令 `npm run build`，輸出目錄 `dist`。
 
-### 1. Line Bot (Backend)
+## 檔案分工
 
-The bot handles LINE webhook events.
+| 目錄 | 用途 |
+| --- | --- |
+| `web/src/data/` | Firestore 查詢、帳號資料與回顧頁面組裝 |
+| `web/src/hooks/` | 登入、資料載入與即時更新、限時動態播放進度 |
+| `web/src/components/slides/` | 各頁元件與共用 Canvas 容器 |
+| `web/src/components/photos/` | 照片載入、P1 滾動牆、P2 拼貼 |
+| `web/src/renderers/` | 活動輪播、年度總覽、聖誕結尾、背景與文字繪製 |
+| `web/src/styles/` | 共用主題、主框架、各頁版型與動畫 |
+| `web/src/utils/` | 照片來源、載入快取、輪播與時間計算 |
+| `web/tests/` | 前端資料、版面、照片及播放回歸測試 |
+| `bot/src/handlers/` | LINE webhook 互動流程 |
+| `bot/src/services/` | 活動、照片與可見名單管理 |
+| `bot/src/scripts/` | 排名、照片與存取名單的維護指令 |
+| `bot/tests/` | 後端純計算測試，不連線 Firebase |
 
-1.  Navigate to the `bot` directory:
-    ```bash
-    cd bot
-    ```
-2.  Install dependencies (if first time):
-    ```bash
-    npm install
-    ```
-3.  Start the development server:
-    ```bash
-    npm run dev
-    ```
-    *Using `nodemon` for hot reloading.*
+## 文字與樣式修改
 
-### 2. Web Interface (Frontend)
+- 頁面標題、預設祝福與三個之最：`web/src/data/recap.js`。
+- 年度總覽的英文標籤與畫布排版：`web/src/renderers/annual.js`。
+- 活動／同行朋友頁文字與大圖：`web/src/renderers/activity.js`。
+- 聖誕結尾：`web/src/renderers/christmas.js`。
+- P2 照片拼貼與數據：`MeetingOverviewSlide.jsx`、`styles/overview.css`。
+- 色票與字體：`styles/theme.js`；`App.css` 僅彙整樣式匯入。
+- 播放設定：`utils/recapTiming.js`。目前照片間隔 1500 ms，每頁 10000 ms。
 
-The dashboard allows viewing Firestore data.
+## 頁面與播放
 
-1.  Navigate to the `web` directory:
-    ```bash
-    cd web
-    ```
-2.  Install dependencies (if first time):
-    ```bash
-    npm install
-    ```
-3.  Configuration:
-    - Ensure you have a `.env` file in `web/` with your Firebase keys.
-4.  Start the development server:
-    ```bash
-    npm run dev
-    ```
-    - The app will be available at `http://localhost:5173` (or the port shown in terminal).
+P1 首頁 → P2 全照片拼貼與見面統計 → P3 活動大圖輪播 → P4 同行朋友頭像與輪播 → P5–P7 三個之最 → 年度總覽 → 聖誕結尾。沒有對應活動或同行朋友時，會略過該統計頁。
 
-## 2026 Christmas recap
+同日多次活動只計一天。照片保留符合登入帳號存取權限的資料；P2 密集拼貼填滿格子，其他大圖維持完整比例。左右短按切頁，按住暫停，載入與背景分頁不消耗播放時間。支援減少動態效果設定。
 
-The recap uses 2026 records, with activity and companion photo cards, an animated photo wall, and a shared-memory album. The Christmas tartan and stitch texture are generated locally with CSS; no external asset license is needed. Missing photos use name cards. Message counts and face photos are omitted because the dataset does not provide them.
+## 個人設定
 
-Annual rankings are generated with the existing backend Firebase Admin configuration:
+`participantProfiles/{登入 email}`：
 
-```bash
+- `participantName`／`participantNames`：與活動參與者匹配的名稱。
+- `userName`、`profilePhotoUrl`：顯示名稱與頭像。
+- `topFunniestMeetupId`、`topWeirdMeetupId`、`topFancyMeetupId`：三個之最的 meetup 文件 ID。
+- `christmasWish`：個人聖誕祝福。
+
+相容舊欄位 `topExpensiveMeetupId`、`annualHighlights.<year>` 與 `christmasWishes.<year>`。未指定時可用隨機照片；指定 ID 找不到時顯示提示，不以另一活動冒充。
+
+固定主角名稱與頭像由 `VITE_RECAP_ADMIN_NAME`、`VITE_RECAP_ADMIN_PHOTO_URL` 設定。同行朋友的頭像讀取其 profile，沒有照片時顯示縮寫。
+
+## 年度排名維護
+
+```sh
 npm --prefix bot run sync:rankings -- 2026
 npm --prefix bot run sync:rankings -- 2026 --write
 ```
 
-The first command is read-only. The second merges aggregate rankings into each existing participant profile under `annualRankings.2026`. Re-run after meetup updates. Population: registered profiles with at least one recorded meetup in that year; activity rankings use the same population, including zero counts for that activity. Ties share the highest matching rank. Top percentage is `ceil(rank / population * 100)`. The companion page explicitly labels its ranking as the current user's total meetup ranking, not a pair ranking. Rankings reflect recorded data only.
+第一個指令唯讀，第二個才更新既有 profiles 的 `annualRankings.2026`。排名比較所有已記錄參與者的不同見面日期，合併同一 profile 的名稱別名；同天數並列，Top 百分比為 `ceil(position / population × 100)`。
 
-The frontend reads only its existing profile and authorized meetups. Until rankings are generated, it shows the activity/companion count as a percentage of the user's own yearly meetups. Existing profile read permissions are required; no broader meetup access is added.
+前端只接受 `basis: distinct-days`、`population: all-participants`，且見面天數與目前資料一致的排名。更新活動後需重新產生排名；沒有正確資料時顯示待更新，不以相聚佔比替代。
 
-### Recap identity and local photo access
+## 照片與存取
 
-The fixed recap host is `admin` (override its display label with `VITE_RECAP_ADMIN_NAME`). The other person comes from the signed-in account's `participantProfiles` name mapping, falling back to Firebase Auth `displayName`. Personal annual records are matched against those names; the most frequent companion is used only for its separate statistic, never as the fixed host on summary/detail cards.
-
-The Storage bucket CORS configuration permits image GET/HEAD requests from `http://localhost:5173` and `http://127.0.0.1:5173`. Production origins must be configured separately. This does not change Storage access rules or make private files public. An image URL returning HTTP 200 without `Access-Control-Allow-Origin` can still fail in the browser/canvas.
-
-Run photo loading and recap identity regression checks with:
-
-```bash
-node --test web/tests/*.test.js
-```
-
-### Combined annual result
-
-The photo wall and two-person memory page are merged into one canvas, shared with PNG downloads. It includes personal meetup count, top activity, top co-participant, distinct meeting days divided by all calendar days in the year, and personal meetup count divided by the host's recorded annual meetup total. A group meetup is one meetup in that denominator; percentages across friends can overlap.
-
-`web/src/data/annualTotals.json` contains the read-only verified total snapshot (2026: 353 meetup records, as of 2026-10-21). The canvas labels the snapshot date. This fallback is not live; refresh it after new records. Backend-generated `annualRankings.<year>.totals.allMeetups` takes precedence when present. No profile write was performed for this change.
-
-### Annual superlatives on P4
-
-P4 emphasizes the annual metrics, followed by up to four superlative photos. Random examples are explicitly labeled as pending selection. Manual selections can later be supplied in the signed-in participant profile at `annualHighlights.2026` as an array of `{ title, photoId, caption }`. `photoId` matches a photo's existing ID, storagePath, or URL from that participant's authorized records. A matching selection replaces the random example and removes its pending label. No profile write or selection editor is included in this change.
-
-P4 now uses three horizontal superlative rows, with name circles and names at the top, annual metrics below, and a personal Christmas wish between metrics and photos. Set `christmasWishes.2026` to a string in each participant profile to override the default wish. The existing `annualHighlights.2026` selection array supplies up to three photos and labels. Missing message-count data is not rendered.
+Firestore 查詢沿用 `visibleToEmails`，Storage 仍使用既有權限與帶 token 的來源。新網域需要對應 Firebase Auth 與 Storage CORS 設定。維護指令請查看 `bot/package.json`；本次整理不會執行刪除或資料同步指令。

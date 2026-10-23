@@ -1,0 +1,18 @@
+.meeting-overview { position: relative; height: 100%; width: 100%; display: flex; flex-direction: column; overflow: hidden; padding: max(64px, calc(var(--recap-safe-top, 0px) + 48px)) 26px max(64px, calc(var(--recap-safe-bottom, 0px) + 30px)); background: var(--recap-background); }
+.meeting-overview::before { content: ''; position: absolute; z-index: 1; inset: max(44px, calc(var(--recap-safe-top, 0px) + 24px)) 14px max(52px, calc(var(--recap-safe-bottom, 0px) + 18px)); border: 1px dashed #edcc8d66; pointer-events: none; }
+.meeting-overview__footer { flex: 0 0 auto; padding: 14px 0 0; text-align: left; }
+.meeting-overview__kicker { font-size: 14px; font-weight: 700; color: var(--color-accent); margin-bottom: 12px; }
+.meeting-overview__metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; }
+.meeting-overview__metric dt { font-size: 15px; line-height: 1.4; }
+.meeting-overview__metric dd { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; color: var(--color-accent); }
+.meeting-overview__metric strong { font-size: clamp(32px, 10vw, 44px); line-height: 1.1; font-weight: 850; }
+.meeting-overview__metric dd span { font-size: 17px; }
+.meeting-overview__metric p { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--color-muted); }
+.slide-loading-content.is-ready .meeting-overview__metric { animation: meeting-metric-in .6s ease both; }
+.slide-loading-content.is-ready .meeting-overview__metric:nth-child(2) { animation-delay: .12s; }
+@keyframes meeting-metric-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.photo-mosaic { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.photo-mosaic__row { flex: 1 1 0; min-height: 0; display: flex; gap: 2px; }
+.photo-mosaic__tile { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; background: #fff0d60c; }
+.photo-mosaic__tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-mosaic__tile .photo-placeholder { height: 100%; min-height: 0; }

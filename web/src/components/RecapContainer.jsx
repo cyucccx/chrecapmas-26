@@ -1,30 +1,37 @@
 import SlideLoadingGate from './SlideLoadingGate';
-import { useState, useCallback, useRef } from 'react';
+import { useStoryProgress } from '../hooks/useStoryProgress';
+import { STORY_DURATION_MS } from '../utils/recapTiming.js';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Camera } from 'lucide-react';
-import { IntroSlide, StatSlide, SummarySlide, CanvasSlide } from './slides';
-import { downloadSlideAsPng } from '../utils/downloadSlide.js';
+import { IntroSlide, StatSlide, SummarySlide, CanvasSlide, HighlightSlide, MeetingOverviewSlide } from './slides';
 
 const LONG_PRESS_DELAY = 320;
 
-const RecapContainer = ({ slides, onClose }) => {
+const RecapContainer = ({ slides }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const [saveError, setSaveError] = useState('');
     const [readyIndex, setReadyIndex] = useState(null);
     const handleSlideStatus = useCallback((index, ready) => { setReadyIndex(ready ? index : null); }, []);
     const isLoadingSlide = readyIndex !== currentIndex;
     const pressTimerRef = useRef(null);
     const longPressRef = useRef(false);
+    const pointerStartRef = useRef(null);
+    const movedRef = useRef(false);
+    useEffect(() => () => window.clearTimeout(pressTimerRef.current), []);
 
     const nextSlide = useCallback(() => {
         if (currentIndex < slides.length - 1) {
             setCurrentIndex(prev => prev + 1);
-        } else {
-            if (onClose) onClose();
         }
-    }, [currentIndex, slides.length, onClose]);
+    }, [currentIndex, slides.length]);
+
+    const progress = useStoryProgress({
+        index: currentIndex,
+        duration: STORY_DURATION_MS,
+        paused: isPaused,
+        ready: !isLoadingSlide,
+        onComplete: nextSlide,
+    });
 
     const prevSlide = useCallback(() => {
         if (currentIndex > 0) {
@@ -40,9 +47,12 @@ const RecapContainer = ({ slides, onClose }) => {
     };
 
     const handlePointerDown = (event) => {
-        if (event.target.closest('[data-capture-exclude="true"]')) return;
+        if (event.target.closest('[data-slide-control="true"]')) return;
 
+        setIsPaused(true);
         longPressRef.current = false;
+        pointerStartRef.current = { x: event.clientX, y: event.clientY };
+        movedRef.current = false;
         clearPressTimer();
 
         pressTimerRef.current = window.setTimeout(() => {
@@ -53,8 +63,9 @@ const RecapContainer = ({ slides, onClose }) => {
 
     const handlePointerUp = (event) => {
         clearPressTimer();
+        setIsPaused(false);
 
-        if (event.target.closest('[data-capture-exclude="true"]')) return;
+        if (event.target.closest('[data-slide-control="true"]')) return;
 
         if (longPressRef.current) {
             longPressRef.current = false;
@@ -62,6 +73,7 @@ const RecapContainer = ({ slides, onClose }) => {
             return;
         }
 
+        if (movedRef.current) return;
         const screenWidth = window.innerWidth;
 
         if (event.clientY < 58) return;
@@ -73,32 +85,21 @@ const RecapContainer = ({ slides, onClose }) => {
         }
     };
 
-    const handlePointerCancel = () => {
-        clearPressTimer();
-        longPressRef.current = false;
-        setIsPaused(false);
-    };
-
-    const handleSaveCurrentPage = async () => {
-        if (isSaving) return;
-
-        setIsPaused(true);
-        setIsSaving(true);
-        setSaveError('');
-
-        try {
-            await downloadSlideAsPng(
-                slides[currentIndex],
-                currentIndex,
-                slides.length,
-                `ch-recap-${String(currentIndex + 1).padStart(2, '0')}.png`,
-            );
-        } catch (error) {
-            setSaveError(error.message || '圖片儲存失敗，請稍後再試。');
-        } finally {
-            setIsSaving(false);
+    const handlePointerMove = (event) => {
+        const start = pointerStartRef.current;
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+            movedRef.current = true;
+            clearPressTimer();
             setIsPaused(false);
         }
+    };
+
+    const handlePointerCancel = () => {
+        clearPressTimer();
+        pointerStartRef.current = null;
+        movedRef.current = true;
+        longPressRef.current = false;
+        setIsPaused(false);
     };
 
     if (!slides || slides.length === 0) return null;
@@ -107,7 +108,9 @@ const RecapContainer = ({ slides, onClose }) => {
 
     let SlideComponent;
     switch (currentData.type) {
+        case 'meeting-overview': SlideComponent = MeetingOverviewSlide; break;
         case 'intro': SlideComponent = IntroSlide; break;
+        case 'highlight': SlideComponent = HighlightSlide; break;
         case 'stat': SlideComponent = StatSlide; break;
         case 'summary': SlideComponent = SummarySlide; break;
         case 'photo-collage': SlideComponent = CanvasSlide; break;
@@ -117,33 +120,25 @@ const RecapContainer = ({ slides, onClose }) => {
     return (
         <div
             className={`recap-shell ${isPaused ? 'is-paused' : ''} ${isLoadingSlide ? 'is-loading-slide' : ''}`}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerMove={handlePointerMove}
+            onPointerCancel={handlePointerCancel}
+            onPointerLeave={handlePointerCancel}
         >
 
-            {/* Static page indicators; navigation is controlled by taps. */}
+            {/* Story progress starts only after this page is ready. */}
             <div className="stage-lines" aria-label={`Slide ${currentIndex + 1} of ${slides.length}`}>
                 {slides.map((_, idx) => (
                     <div key={idx} className={`stage-line ${idx < currentIndex ? 'is-complete' : ''}`} aria-current={idx === currentIndex ? 'step' : undefined}>
                         <div
                             key={`${currentIndex}-${idx}`}
-                            className={`stage-line__fill ${idx === currentIndex ? 'is-active' : ''}`}
+                            className="stage-line__fill"
+                            style={{ width: `${idx < currentIndex ? 100 : idx === currentIndex ? progress * 100 : 0}%` }}
                         />
                     </div>
                 ))}
             </div>
-
-            <button
-                className="recap-save-button"
-                type="button"
-                aria-label="Save current page as photo"
-                title="Save current page as photo"
-                onClick={handleSaveCurrentPage}
-                disabled={isSaving || isLoadingSlide}
-                data-capture-exclude="true"
-            >
-                <Camera size={19} aria-hidden="true" />
-            </button>
-
-            {saveError && <div className="recap-save-error" role="alert" data-capture-exclude="true">{saveError}<button type="button" onClick={() => setSaveError('')}>關閉</button></div>}
 
             {/* Main Slide Area */}
             <AnimatePresence mode="wait">
@@ -154,10 +149,6 @@ const RecapContainer = ({ slides, onClose }) => {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
-                    onPointerDown={handlePointerDown}
-                    onPointerUp={handlePointerUp}
-                    onPointerCancel={handlePointerCancel}
-                    onPointerLeave={handlePointerCancel}
                 >
                     <SlideLoadingGate data={currentData} index={currentIndex} onStatus={handleSlideStatus}><SlideComponent data={currentData} /></SlideLoadingGate>
                 </Motion.div>

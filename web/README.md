@@ -1,16 +1,18 @@
-# React + Vite
+# 年度回顧前端
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+在專案根目錄執行：
 
-Currently, two official plugins are available:
+```sh
+npm --prefix web run dev
+npm --prefix web run lint
+npm --prefix web test
+npm --prefix web run build
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+資料流：`App.jsx` → `useRecapData` → `data/recapRepository.js` → `data/recap.js` → `RecapContainer` → 各頁元件／`renderers`。
 
-## React Compiler
+`App.css` 匯入 `styles/` 中的框架、首頁、之最頁、拼貼與動畫樣式。`index.css` 保留全域 reset，`styles/theme.js` 提供 DOM 與畫布共用色票、字體。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+畫布容器處理螢幕尺寸、載入狀態、動畫與照片輪播；資料組裝不放在繪圖函式中。Firestore 查詢集中於資料層，維護腳本與 Firebase Admin 留在 `bot/`。
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+各頁文字、個人欄位、排名及部署設定見根目錄 [README](../README.md)。
