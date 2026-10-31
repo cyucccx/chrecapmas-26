@@ -5,4 +5,7 @@ node_modules
 !package.json
 !package-lock.json
 
-# Public annual aggregate used by the recap build
+# Local participant import data
+/profiles.csv
+/bot/profiles.csv
+/bot/profiles.csv.*.bak

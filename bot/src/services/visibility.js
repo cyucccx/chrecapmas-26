@@ -1,34 +1,21 @@
+const { profileEmails, getParticipantNames } = require('../utils/profileIdentity');
 const { db } = require('../config/firebase');
-
-function getParticipantNames(profile) {
-  const rawNames = [
-    profile.participantNames,
-    profile.participantName,
-  ];
-  const names = rawNames.flatMap((value) => (
-    Array.isArray(value) ? value : [value]
-  ));
-
-  return names
-    .map((name) => (typeof name === 'string' ? name.trim() : ''))
-    .filter(Boolean);
-}
 
 async function getParticipantEmailMap() {
   const profileSnapshot = await db.collection('participantProfiles').get();
   const participantEmailMap = new Map();
 
   profileSnapshot.docs.forEach((doc) => {
-    const email = doc.id.toLowerCase();
+    const linkedEmails = profileEmails(doc.id, doc.data());
     const names = getParticipantNames(doc.data());
 
     if (names.length === 0) {
-      console.warn(`No participant names found for ${email}`);
+      console.warn(`No participant names found for ${doc.id}`);
     }
 
     names.forEach((name) => {
       const emails = participantEmailMap.get(name) || new Set();
-      emails.add(email);
+      linkedEmails.forEach((email) => emails.add(email));
       participantEmailMap.set(name, emails);
     });
   });
@@ -45,7 +32,6 @@ async function getVisibleToEmails(participants = []) {
 }
 
 module.exports = {
-  getParticipantNames,
   getParticipantEmailMap,
   getVisibleToEmails,
 };

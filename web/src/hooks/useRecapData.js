@@ -40,12 +40,12 @@ export function useRecapData({ enabled = true, user = null } = {}) {
 
   // Rankings can be regenerated while a recap is already open.
   // Keep the profile fresh without blocking the initial meetup fetch.
-  const profileEmail = user?.email?.toLowerCase();
+  const profileId = source?.options.profile?.profileId;
   useEffect(() => {
-    if (!enabled || !profileEmail || !db) return;
-    return onSnapshot(doc(db, 'participantProfiles', profileEmail), (snapshot) => {
+    if (!enabled || !profileId || !db) return;
+    return onSnapshot(doc(db, 'participantProfiles', profileId), (snapshot) => {
       if (!snapshot.exists()) return;
-      const profile = snapshot.data();
+      const profile = { ...snapshot.data(), profileId: snapshot.id };
       setSource((previous) => {
         if (!previous || JSON.stringify(previous.options.profile) === JSON.stringify(profile)) return previous;
         const names = getProfileParticipantNames(profile);
@@ -53,7 +53,7 @@ export function useRecapData({ enabled = true, user = null } = {}) {
           currentParticipantNames: names.length ? names : previous.options.currentParticipantNames } };
       });
     }, (err) => console.warn('Unable to subscribe to recap profile updates.', err));
-  }, [enabled, profileEmail]);
+  }, [enabled, profileId]);
 
   return { data, loading, error, retry };
 }

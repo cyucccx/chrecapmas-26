@@ -56,7 +56,8 @@ export async function drawActivityStat(context, width, height, slide, { safeTop 
             context.drawImage(avatar, width / 2 - avatar.width * fit / 2, centerY - avatar.height * fit / 2, avatar.width * fit, avatar.height * fit);
         } else text(Array.from(slide.label).slice(0, 2).join(''), centerY, animatedRadius * .6, theme.colors.accent, avatarOpacity);
         context.restore();
-    } else if (!images.size) text(slide.label, (gridTop + gridBottom) / 2, theme.sizes.metric, theme.colors.accent);
+    }
+    if (!photos.length) text('下次見面再約啊，一起拍張照！', (gridTop + gridBottom) / 2, 16, theme.colors.muted);
     const drawPhoto = (index, opacity, shift) => {
         const image = images.get(index);
         if (!image || opacity <= 0) return;

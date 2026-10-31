@@ -57,7 +57,7 @@ P1 首頁 → P2 全照片拼貼與見面統計 → P3 活動大圖輪播 → P4
 
 ## 個人設定
 
-`participantProfiles/{登入 email}`：
+`participantProfiles/{participantName 第一個名稱}`（相容舊 email 文件）：
 
 - `participantName`／`participantNames`：與活動參與者匹配的名稱。
 - `userName`、`profilePhotoUrl`：顯示名稱與頭像。
@@ -66,7 +66,7 @@ P1 首頁 → P2 全照片拼貼與見面統計 → P3 活動大圖輪播 → P4
 
 相容舊欄位 `topExpensiveMeetupId`、`annualHighlights.<year>` 與 `christmasWishes.<year>`。未指定時可用隨機照片；指定 ID 找不到時顯示提示，不以另一活動冒充。
 
-固定主角名稱與頭像由 `VITE_RECAP_ADMIN_NAME`、`VITE_RECAP_ADMIN_PHOTO_URL` 設定。同行朋友的頭像讀取其 profile，沒有照片時顯示縮寫。
+固定主角名稱與頭像由 `VITE_RECAP_ADMIN_NAME`、`VITE_RECAP_ADMIN_PHOTO_URL` 設定。同行朋友的頭像讀取 participantAvatars，沒有照片時顯示縮寫。
 
 ## 年度排名維護
 
@@ -81,4 +81,58 @@ npm --prefix bot run sync:rankings -- 2026 --write
 
 ## 照片與存取
 
-Firestore 查詢沿用 `visibleToEmails`，Storage 仍使用既有權限與帶 token 的來源。新網域需要對應 Firebase Auth 與 Storage CORS 設定。維護指令請查看 `bot/package.json`；本次整理不會執行刪除或資料同步指令。
+Firestore 查詢沿用 `visibleToEmails`，Storage 仍使用既有權限與帶 token 的來源。新網域需要對應 Firebase Auth 與 Storage CORS 設定。維護指令請查看 `bot/package.json`。
+
+## 從 CSV 匯入個人資料
+
+複製 `bot/templates/participant-profiles.csv` 為 `bot/profiles.csv`，一人一列，保留標題與欄位順序，匯出 **CSV UTF-8**。在 `bot` 資料夾執行：
+
+```sh
+# 先檢查，不寫入
+npm run import:profiles -- ./profiles.csv
+# 通過後匯入，並同步活動讀取名單、朋友頭像與排名
+npm run import:profiles -- ./profiles.csv --write
+```
+
+| 欄位 | 填寫方式 |
+| --- | --- |
+| email | 選填，Google 登入 email；未知可留空 |
+| participantName | 必填，與 meetup participants 完全一致；多個別名用 `\|` 分隔，例如 `cosine\|陳紅旗` |
+| userName | 網頁顯示名稱 |
+| profilePhotoUrl | 完整 http/https 圖片網址 |
+| topFunniestMeetupId | Most Fun 活動文件 ID |
+| topWeirdMeetupId | Most Unusual 活動文件 ID |
+| topFancyMeetupId | Most Fancy 活動文件 ID |
+| christmasWish | 聖誕祝福；含逗號或換行時由試算表處理 CSV 引號 |
+
+使用 `bot/.env` 的 Firebase Admin 憑證。選填欄位空白保留原值，不會清除；participantName 以 CSV 的完整別名清單取代，並清空舊 participantNames。第一個名稱為文件 ID，例如 `cosine|陳紅旗` 儲存為 `participantProfiles/cosine`。不要任意改第一個名稱；同名者須使用活動中可區分的名稱。
+
+名稱符合唯一舊 email profile 時，會保留舊資料與 email 綁定，搬至名稱文件後移除舊文件。遇到多個候選、名稱或 email 跨人重複、沒有對應活動、指定活動不存在或不包含該人、該年度無紀錄，均在寫入前停止。不會刪除其他人的 profiles。
+
+寫入會重新產生所有活動的 visibleToEmails、朋友頭像與年度排名，每批最多 400 筆。若網路中斷可用同一檔案重跑；多批寫入不保證全部原子完成。其他年份加 `--year=2027`。排名由程式產生，其餘統計由網頁計算，匯入後重新整理即可。
+
+預設嚴格檢查 UTF-8，也支援帶 BOM 的 UTF-16。舊 Big5 CSV 可加 `--encoding=big5`；若試算表已把字元轉成 `_`，必須回原試算表修復後重新匯出，轉碼無法還原。
+
+email 可之後補上，沒有 email 也能先備妥 profile 和排名；私人回顧仍需 email 綁定才能登入。前端相容舊 email 文件，也以 email/emails 查詢名字索引；Firestore rules 須允許綁定帳號讀取。此儲存庫未包含雲端 rules，提交程式碼不會更新雲端規則。
+
+## 少量資料與朋友頭像
+
+少於 3 個不同見面日期時略過三個年度之最獨立頁，保留年度總覽。未填祝福時顯示「今年見面的機會不多，下次見面再約啊！」；缺照片也會顯示下次一起拍照的邀約。
+
+完整 participantProfiles 僅供綁定帳號讀取。朋友頁讀取 `participantAvatars/{活動參與者名稱}`，僅包含 userName/profilePhotoUrl，別名也會建立對應。CSV 匯入自動同步；既有資料可在 `bot` 執行：
+
+```sh
+npm run sync:avatars --
+npm run sync:avatars -- --write
+```
+
+第一個為預覽。Firestore rules 在 documents 區塊加入：
+
+```js
+match /participantAvatars/{name} {
+  allow read: if request.auth != null;
+  allow write: if false;
+}
+```
+
+沒有 profilePhotoUrl 時顯示名字縮寫。頭像同步只新增／更新，不刪除歷史別名文件。

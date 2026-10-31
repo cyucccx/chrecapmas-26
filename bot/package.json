@@ -10,7 +10,9 @@
     "sync:photos": "node src/scripts/syncPhotosToMeetups.js",
     "cleanup:orphan-photos": "node src/scripts/cleanupOrphanPhotos.js",
     "test": "node --test tests/*.test.js",
-    "sync:rankings": "node src/scripts/syncAnnualRankings.js"
+    "sync:rankings": "node src/scripts/syncAnnualRankings.js",
+    "import:profiles": "node src/scripts/importProfiles.js",
+    "sync:avatars": "node src/scripts/syncPublicProfiles.js"
   },
   "keywords": [],
   "author": "",

@@ -1,3 +1,4 @@
+const { getParticipantNames } = require('./profileIdentity');
 function meetingDate(item) {
   if (typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)) return item.date;
   const value = item.timestamp?.toDate?.() || item.created_at || item.date;
@@ -10,7 +11,7 @@ function rank(value, values) {
 }
 function buildAnnualRankings(items, profiles, year) {
   const aliases = new Map();
-  profiles.forEach(({ id, data }) => [data.participantName, data.participantNames].flat(2).filter((name) => typeof name === 'string' && name.trim()).forEach((name) => aliases.set(name.trim(), id)));
+  profiles.forEach(({ id, data }) => getParticipantNames(data).forEach((name) => aliases.set(name.trim(), id)));
   const people = new Map();
   const annual = items.map((item) => ({ ...item, day: meetingDate(item) })).filter((item) => item.day?.startsWith(`${year}-`));
   for (const item of annual) {

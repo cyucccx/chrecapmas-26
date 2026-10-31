@@ -26,7 +26,7 @@ function buildAnnualHighlights(photos, selections = [], meetups = []) {
         caption: meetup ? '此活動尚未附上照片' : '找不到指定活動，請確認 ID 與存取權限' };
     }
     const photo = manual || shuffled.find((candidate) => !used.has(candidate));
-    if (!photo) return { title: selected?.title || title, photo: null, placeholder: true, caption: '尚未選擇照片' };
+    if (!photo) return { title: selected?.title || title, photo: null, placeholder: true, caption: '下次見面再約啊，記得一起拍張照！' };
     used.add(photo);
     return { title: selected?.title || title, photo, placeholder: !manual, caption: selected?.caption || '' };
   });
@@ -118,7 +118,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       photos: selectRandomPhotos(friendPhotos, 6),
       share: Math.round(topCompanion[1] / annualMeetingStats.count * 100),
     },
-    ...highlights.map((highlight, index) => ({
+    ...(meetingCount < 3 ? [] : highlights).map((highlight, index) => ({
       id: ['highlight-fun', 'highlight-unusual', 'highlight-fancy'][index],
       type: 'highlight', year, title: highlight.title, photo: highlight.photo,
       meetupId: highlight.photo?.meetupId || highlight.meetupId || null,
@@ -136,7 +136,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       companion: companionProfile?.userName?.trim() || topCompanion?.[0], companionCount: topCompanion?.[1] || 0,
       companionPhoto: topCompanion && companionProfile?.profilePhotoUrl?.trim() ? { url: companionProfile.profilePhotoUrl.trim() } : null,
       ...annualMeetingStats,
-      christmasWish: profile.christmasWish || profile.christmasWishes?.[year] || '謝謝你，讓這一年多了好多值得珍藏的回憶。',
+      christmasWish: profile.christmasWish || profile.christmasWishes?.[year] || (meetingCount < 3 ? '今年見面的機會不多，下次見面再約啊！' : '謝謝你，讓這一年多了好多值得珍藏的回憶。'),
       photos: highlights.map((highlight) => highlight.photo).filter(Boolean), highlights,
     },
     { id: 'summary', title: 'Merry Christmas', type: 'summary', year, description: '謝謝你，成為今年美好的回憶。\n明年，也要一起。' },

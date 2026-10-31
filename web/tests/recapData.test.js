@@ -54,7 +54,8 @@ test('photo wall samples the full collection without duplicates', async () => {
   assert.equal(new Set(selected.map((photo) => photo.url)).size, 24);
   assert.deepEqual(photos.map((photo) => photo.id), snapshot);
   const slides = buildMeetupSlides([{ id: 'many', date: '2026-02-01', participants: ['cosine'], photos }], ['cosine']);
-  assert.equal(slides.filter((slide) => slide.type === 'highlight').length, 3);
+  assert.equal(slides.filter((slide) => slide.type === 'highlight').length, 0);
+  assert.equal(slides.find((slide) => slide.id === 'friend-memory').highlights.length, 3);
   assert.ok(selected.some((photo) => Number(photo.id) >= 24));
   assert.deepEqual(selectRandomPhotos(photos.slice(0, 2)).map((photo) => photo.id).sort(), ['0', '1']);
 });

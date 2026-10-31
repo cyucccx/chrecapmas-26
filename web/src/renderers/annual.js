@@ -36,8 +36,8 @@ function planAnnualRecap(context, width, viewportHeight, slide, safeArea = {}, d
     const metricData = [
         [String(slide.count), 'Days together'],
         [topPercent ? `Top ${topPercent}%` : '排名待更新', 'Meeting frequency rank'],
-        [slide.activity || '尚無紀錄', 'What we did most together', `${slide.activityCount || 0} 次`],
-        [slide.companion || '尚無同行紀錄', 'Our most frequent companion', `${slide.companionCount || 0} 次`],
+        [slide.activity || '下次再一起創造回憶', 'What we did most together', `${slide.activityCount || 0} 次`],
+        [slide.companion || '下次再約朋友一起', 'Our most frequent companion', `${slide.companionCount || 0} 次`],
     ];
     const metrics = metricData.map(([value, label, count], index) => {
         const detail = index >= 2;

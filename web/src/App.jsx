@@ -24,9 +24,9 @@ function App() {
     return (
       <main className="auth-screen">
         <section className="auth-panel">
-          <p className="auth-kicker">CH Recap</p>
-          <h1 className="auth-title">Sign in to view your recap</h1>
-          <p className="auth-copy">使用 Google 驗證身份後，才會載入 Firebase meetup dataset。</p>
+          <p className="auth-kicker">chRECAPmas 2026</p>
+          <h1 className="auth-title">Sign in to open your chRECAPmas</h1>
+          <p className="auth-copy">請使用 Google 驗證身份。</p>
           <button className="auth-button" type="button" onClick={signIn}>
             <LogIn size={20} aria-hidden="true" />
             Continue with Google

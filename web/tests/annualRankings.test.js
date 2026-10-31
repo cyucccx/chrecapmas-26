@@ -25,7 +25,7 @@ test('frontend rejects stale or incompatible rankings and accepts the distinct-d
     assert.equal(overview({ ...result, count: 99 }).meetingRank, null);
 });
 test('fancy selection supports the new field and preserves the former expensive ID', () => {
-    const items = ['old', 'new'].map((id, index) => ({ id, date: `2026-01-0${index + 1}`, participants: ['Alice'], photos: [`https://example.com/${id}.jpg`] }));
+    const items = ['old', 'new', 'third'].map((id, index) => ({ id, date: `2026-01-0${index + 1}`, participants: ['Alice'], photos: [`https://example.com/${id}.jpg`] }));
     const fancy = (profile) => buildMeetupSlides(items, ['Alice'], profile).find((slide) => slide.id === 'highlight-fancy');
     assert.equal(fancy({ topExpensiveMeetupId: 'old' }).photo.meetupId, 'old');
     assert.equal(fancy({ topExpensiveMeetupId: 'old', topFancyMeetupId: 'new' }).photo.meetupId, 'new');
