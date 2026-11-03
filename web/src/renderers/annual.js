@@ -37,7 +37,7 @@ function planAnnualRecap(context, width, viewportHeight, slide, safeArea = {}, d
         [String(slide.count), 'Days together'],
         [topPercent ? `Top ${topPercent}%` : '排名待更新', 'Meeting frequency rank'],
         [slide.activity || '下次再一起創造回憶', 'What we did most together', `${slide.activityCount || 0} 次`],
-        [slide.companion || '下次再約朋友一起', 'Our most frequent companion', `${slide.companionCount || 0} 次`],
+        [slide.companion || '-', 'Our most frequent companion', `${slide.companionCount || 0} 次`],
     ];
     const metrics = metricData.map(([value, label, count], index) => {
         const detail = index >= 2;
@@ -68,7 +68,7 @@ function planAnnualRecap(context, width, viewportHeight, slide, safeArea = {}, d
     const cards = highlights.map((highlight) => ({
         highlight,
         titleLines: wrapCanvasText(context, highlight.title, cellWidth, sizes.title, 750),
-        dateLines: wrapCanvasText(context, highlight.photo?.date || highlight.date || '', cellWidth, sizes.date, 650),
+        dateLines: wrapCanvasText(context, highlight.photo?.date || highlight.date || '待續', cellWidth, sizes.date, 650),
     }));
     const titleTop = photoTop + photoHeight + 12 * density;
     const dateTop = titleTop + Math.max(0, ...cards.map((card) => card.titleLines.length)) * 22 * textScale + 10 * density;
@@ -154,7 +154,33 @@ export async function drawPhotoCollageSlide(context, width, height, slide, safeA
             const fit = Math.min(cellWidth / image.width, plan.photoHeight / image.height);
             const w = image.width * fit, h = image.height * fit;
             context.drawImage(image, centerX - w / 2, plan.photoTop + (plan.photoHeight - h) / 2, w, h);
-        } else draw(wrapCanvasText(context, card.highlight.caption || '尚未選擇照片', cellWidth, sizes.note), centerX, plan.photoTop + 12 * density, sizes.note, theme.colors.muted);
+        } else {
+            // Reserve the same visual frame as a photo, with a compact invitation
+            // rather than repeating a paragraph at the top of each empty column.
+            const inset = Math.max(4, cellWidth * .04);
+            const x = columnX + inset, y = plan.photoTop;
+            const w = cellWidth - inset * 2, h = plan.photoHeight;
+            context.save();
+            context.fillStyle = '#fff0d60a';
+            context.fillRect(x, y, w, h);
+            context.strokeStyle = '#edcc8d66';
+            context.lineWidth = 1;
+            context.setLineDash([4, 5]);
+            context.strokeRect(x + .5, y + .5, w - 1, h - 1);
+            context.setLineDash([]);
+            const invitation = card.highlight.placeholder !== false;
+            const heading = invitation ? '留給下一次' : '回憶待補';
+            const copy = invitation ? 'next time!' : card.highlight.caption || '照片還在路上';
+            const size = Math.min(sizes.note, w / 6.5, h / 7);
+            const lines = wrapCanvasText(context, copy, w * .8, size * .85, 500);
+            const lineHeight = size * 1.45;
+            const blockHeight = size * 1.6 + lines.length * lineHeight;
+            const textTop = y + (h - blockHeight) / 2 + size;
+            draw(['＋'], centerX, textTop - size * 2, size * 1.6, theme.colors.accent, 'center', 500);
+            draw([heading], centerX, textTop, size, theme.colors.accent, 'center', 700);
+            draw(lines, centerX, textTop + size * 1.8, size * .85, theme.colors.muted, 'center', 500, lineHeight);
+            context.restore();
+        }
         draw(card.titleLines, centerX, plan.titleTop, sizes.title, theme.colors.text, 'center', 750, 22 * textScale);
         draw(card.dateLines, centerX, plan.dateTop, sizes.date, theme.colors.muted, 'center', 650, 18 * textScale);
     });

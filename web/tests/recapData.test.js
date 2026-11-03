@@ -212,7 +212,7 @@ test('three highlight pages follow P3 and preserve missing-photo categories', ()
   const pages = slides.slice(companionIndex + 1, companionIndex + 4);
   assert.deepEqual(pages.map((slide) => slide.type), ['highlight', 'highlight', 'highlight']);
   assert.deepEqual(pages.map((slide) => slide.meetupId), ['b', 'missing', 'c']);
-  assert.deepEqual(pages.map((slide) => slide.title), ['Most Fun', 'Most Unusual', 'Most Fancy']);
+  assert.deepEqual(pages.map((slide) => slide.title), ['Most Fun', 'Most Weird', 'Most Fancy']);
   assert.equal(pages[0].caption, '此活動尚未附上照片');
   assert.equal(pages[0].date, '2026-10-02');
   assert.equal(pages[2].date, '2026-10-03');
@@ -283,12 +283,12 @@ test('P3 reveals its centered avatar, moves it up, then reveals event content', 
 });
 
 test('dedicated highlight pages use the configured meetup photo, date and complete description', () => {
-  const records = ['fun', 'unusual', 'meal'].map((id, index) => ({
+  const records = ['fun', 'weird', 'meal'].map((id, index) => ({
     id, date: `2026-01-0${index + 1}`, type: '晚餐', participants: ['cosine'],
     details: `${id}的完整描述\n`.repeat(30), photos: [`https://example.com/${id}.jpg`],
   }));
   const slides = buildMeetupSlides(records, ['cosine'], {
-    topFunniestMeetupId: 'fun', topWeirdMeetupId: 'unusual', topExpensiveMeetupId: 'meal',
+    topFunniestMeetupId: 'fun', topWeirdMeetupId: 'weird', topExpensiveMeetupId: 'meal',
   });
   const pages = slides.filter((slide) => slide.type === 'highlight');
   assert.equal(pages.length, 3);

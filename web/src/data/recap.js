@@ -1,36 +1,6 @@
 import { normalizePhoto } from '../utils/photoSources.js';
-
-export function selectRandomPhotos(photos, limit = 24, random = Math.random) {
-  const unique = [...new Map(photos.map((photo) => [photo.storagePath || photo.url || photo.id, photo])).values()];
-  for (let index = unique.length - 1; index > 0; index -= 1) {
-    const other = Math.floor(random() * (index + 1));
-    [unique[index], unique[other]] = [unique[other], unique[index]];
-  }
-  return unique.slice(0, limit);
-}
-
-function buildAnnualHighlights(photos, selections = [], meetups = []) {
-  const titles = ['Most Fun', 'Most Unusual', 'Most Fancy'];
-  const shuffled = selectRandomPhotos(photos, photos.length);
-  const used = new Set();
-  return titles.map((title, index) => {
-    const selected = selections[index];
-    const manual = selected?.meetupId
-      ? photos.find((photo) => photo.meetupId === selected.meetupId)
-      : selected?.photoId ? photos.find((photo) => [photo.id, photo.storagePath, photo.url].includes(selected.photoId)) : null;
-    if (selected?.meetupId && !manual) {
-      const meetup = meetups.find((item) => item.id === selected.meetupId);
-      return { title: selected.title || title, photo: null, placeholder: false,
-        meetupId: selected.meetupId, date: meetup?.date || '',
-        description: meetup?.details || meetup?.description || '',
-        caption: meetup ? '此活動尚未附上照片' : '找不到指定活動，請確認 ID 與存取權限' };
-    }
-    const photo = manual || shuffled.find((candidate) => !used.has(candidate));
-    if (!photo) return { title: selected?.title || title, photo: null, placeholder: true, caption: '下次見面再約啊，記得一起拍張照！' };
-    used.add(photo);
-    return { title: selected?.title || title, photo, placeholder: !manual, caption: selected?.caption || '' };
-  });
-}
+import { selectRandomPhotos, buildAnnualHighlights, buildHighlightSlides } from './highlights.js';
+export { selectRandomPhotos } from './highlights.js';
 
 function getTopEntry(items) {
   return Object.entries(items).sort(([, a], [, b]) => b - a)[0];
@@ -57,10 +27,12 @@ function getMeetupPhotos(item, participants) {
 }
 
 
-export function buildMeetupSlides(items, currentParticipantNames = [], profile = {}, year = 2026, adminName = 'admin', adminPhotoUrl = '', companionProfile = null) {
+export function buildMeetupSlides(items, currentParticipantNames = [], profile = {}, year = 2026, adminName = 'admin', adminPhotoUrl = '', companionProfile = null, participantDisplayNames = {}) {
   items = items.filter((item) => new Date(item.date || getTimestampMillis(item)).getFullYear() === year);
   if (currentParticipantNames.length) items = items.filter((item) => (item.participants || [item.friend_name]).some((name) => currentParticipantNames.includes(name)));
   if (!items.length) return [];
+  const displayNames = { ...participantDisplayNames };
+  if (profile.userName?.trim()) currentParticipantNames.forEach((name) => { displayNames[name] = profile.userName.trim(); });
   const ranking = profile.annualRankings?.[year];
   const companionDays = {};
   const activityDays = {};
@@ -85,10 +57,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
 
   const topCompanion = getTopEntry(Object.fromEntries(Object.entries(companionDays).map(([name, days]) => [name, days.size])));
   const topType = getTopEntry(Object.fromEntries(Object.entries(activityDays).map(([name, days]) => [name, days.size])));
-  const legacy = profile.annualHighlights?.[year] || [];
-  const highlightIds = [profile.topFunniestMeetupId, profile.topWeirdMeetupId, (typeof profile.topFancyMeetupId === 'string' && profile.topFancyMeetupId.trim() ? profile.topFancyMeetupId : profile.topExpensiveMeetupId)];
-  const selections = highlightIds.map((id, index) => typeof id === 'string' && id.trim() ? { meetupId: id.trim() } : legacy[index]);
-  const highlights = buildAnnualHighlights(photos, selections, items);
+  const highlights = buildAnnualHighlights(photos, profile, year, items);
   const friendPhotos = photos.filter((photo) => photo.participants.includes(topCompanion?.[0]));
   const meetingCount = new Set(items.map(getMeetingDate).filter(Boolean)).size;
   const annualMeetingStats = {
@@ -118,15 +87,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       photos: selectRandomPhotos(friendPhotos, 6),
       share: Math.round(topCompanion[1] / annualMeetingStats.count * 100),
     },
-    ...(meetingCount < 3 ? [] : highlights).map((highlight, index) => ({
-      id: ['highlight-fun', 'highlight-unusual', 'highlight-fancy'][index],
-      type: 'highlight', year, title: highlight.title, photo: highlight.photo,
-      meetupId: highlight.photo?.meetupId || highlight.meetupId || null,
-      date: highlight.photo?.date || highlight.date || '',
-      description: highlight.photo?.description || highlight.description || '',
-      activity: highlight.photo?.type || '', participants: highlight.photo?.participants || [],
-      caption: highlight.caption || '', placeholder: highlight.placeholder,
-    })),
+    ...buildHighlightSlides(highlights, { items, meetingCount, year, displayNames }),
     {
       id: 'friend-memory', title: '我們的年度回憶', type: 'photo-collage', year,
       friend: adminName, self: typeof profile.userName === 'string' && profile.userName.trim() ? profile.userName.trim() : currentParticipantNames[0] || '我',
@@ -139,7 +100,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       christmasWish: profile.christmasWish || profile.christmasWishes?.[year] || (meetingCount < 3 ? '今年見面的機會不多，下次見面再約啊！' : '謝謝你，讓這一年多了好多值得珍藏的回憶。'),
       photos: highlights.map((highlight) => highlight.photo).filter(Boolean), highlights,
     },
-    { id: 'summary', title: 'Merry Christmas', type: 'summary', year, description: '謝謝你，成為今年美好的回憶。\n明年，也要一起。' },
+    { id: 'summary', title: 'Merry Christmas', type: 'summary', year, description: '認真的計算了一整年與大家見面的時間和機會，\n發現每一次和朋友們相見的機會只會越來越少，\n謝謝大家在這一年裡豐富了我的2026，\n希望我們的2027見面次數可以打破2026！(立flag)謝謝大家陪我玩今年的聖誕RECAP，\n特意做了一頁非常適合發限動，\n希望大家喜歡的話可以發出來標註我嘿嘿嘿\n大家啊聖誕快樂哦！' },
   ].filter(Boolean);
 }
 

@@ -27,7 +27,7 @@ async function readParticipantProfile(userEmail) {
   return resolveProfileLookups(results);
 }
 
-async function getCompanionProfile(name) {
+async function getPublicParticipantProfile(name) {
   if (!name) return null;
   try {
     const snapshot = await withTimeout(getDoc(doc(db, 'participantAvatars', name)), 10000, '讀取朋友頭像逾時');
@@ -48,14 +48,19 @@ export async function fetchRecapSource(user) {
     withTimeout(getDocs(query(collection(db, 'meetups'), where('visibleToEmails', 'array-contains', email))), 20000,
       '讀取相聚紀錄逾時，請檢查手機網路、VPN 或內容阻擋器後重試。'),
   ]);
-  const mappedNames = getProfileParticipantNames(profile);
-  if (!mappedNames.length) throw new Error('個人資料缺少 participantName，請補上活動內使用的名稱。');
-  const currentParticipantNames = mappedNames;
+  const currentParticipantNames = getProfileParticipantNames(profile);
+  if (!currentParticipantNames.length) throw new Error('個人資料缺少 participantName，請補上活動內使用的名稱。');
   const items = snapshot.docs.map((item) => ({ ...item.data(), id: item.id }))
     .sort((a, b) => getTimestampMillis(b) - getTimestampMillis(a));
   const slides = buildMeetupSlides(items, currentParticipantNames, profile);
   if (items.length && !slides.length) throw new Error('已讀取活動，但沒有符合 participantName 的 2026 年紀錄。請檢查名稱別名與活動年份。');
   const companion = slides.find((slide) => slide.id === 'top-companion');
-  const companionProfile = await getCompanionProfile(companion?.label);
-  return { items, options: { currentParticipantNames, profile, companionProfile } };
+  const names = [...new Set([
+    ...slides.filter((slide) => slide.type === 'highlight').flatMap((slide) => slide.participants || []),
+    companion?.label,
+  ].filter(Boolean))];
+  const publicProfiles = new Map(await Promise.all(names.map(async (name) => [name, await getPublicParticipantProfile(name)])));
+  const participantDisplayNames = Object.fromEntries([...publicProfiles].filter(([, value]) => value?.userName?.trim()).map(([name, value]) => [name, value.userName.trim()]));
+  const companionProfile = publicProfiles.get(companion?.label) || null;
+  return { items, options: { currentParticipantNames, profile, companionProfile, participantDisplayNames } };
 }

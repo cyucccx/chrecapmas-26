@@ -39,3 +39,6 @@
 @keyframes loading-spin { to { transform: rotate(360deg); } }
 
 .canvas-content { position: relative; width: 100%; min-height: 100%; }
+
+.summary-stage { position: relative; width: 100%; height: 100%; }
+.summary-signature { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(54px, calc(var(--recap-safe-bottom, 0px) + 28px)); width: min(200px, 36vw, 24dvh); height: auto; pointer-events: none; }

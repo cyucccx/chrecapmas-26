@@ -57,7 +57,7 @@ export async function drawActivityStat(context, width, height, slide, { safeTop 
         } else text(Array.from(slide.label).slice(0, 2).join(''), centerY, animatedRadius * .6, theme.colors.accent, avatarOpacity);
         context.restore();
     }
-    if (!photos.length) text('下次見面再約啊，一起拍張照！', (gridTop + gridBottom) / 2, 16, theme.colors.muted);
+    if (!photos.length) text('呃呃呃為啥沒照片', (gridTop + gridBottom) / 2, 16, theme.colors.muted);
     const drawPhoto = (index, opacity, shift) => {
         const image = images.get(index);
         if (!image || opacity <= 0) return;

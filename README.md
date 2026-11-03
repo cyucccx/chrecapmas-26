@@ -26,7 +26,7 @@ Cloudflare Pages 建置根目錄為 `web`，指令 `npm run build`，輸出目�
 
 | 目錄 | 用途 |
 | --- | --- |
-| `web/src/data/` | Firestore 查詢、帳號資料與回顧頁面組裝 |
+| `web/src/data/` | recap 組裝、highlights 選擇、Firestore 與 profile 查詢 |
 | `web/src/hooks/` | 登入、資料載入與即時更新、限時動態播放進度 |
 | `web/src/components/slides/` | 各頁元件與共用 Canvas 容器 |
 | `web/src/components/photos/` | 照片載入、P1 滾動牆、P2 拼貼 |
@@ -36,12 +36,12 @@ Cloudflare Pages 建置根目錄為 `web`，指令 `npm run build`，輸出目�
 | `web/tests/` | 前端資料、版面、照片及播放回歸測試 |
 | `bot/src/handlers/` | LINE webhook 互動流程 |
 | `bot/src/services/` | 活動、照片與可見名單管理 |
-| `bot/src/scripts/` | 排名、照片與存取名單的維護指令 |
+| `bot/src/scripts/` | CLI 參數與 Firestore 讀寫；匯入驗證／計算位於 `utils/profileImport.js` |
 | `bot/tests/` | 後端純計算測試，不連線 Firebase |
 
 ## 文字與樣式修改
 
-- 頁面標題、預設祝福與三個之最：`web/src/data/recap.js`。
+- 頁面標題與預設祝福：`web/src/data/recap.js`；三個之最的標題、選擇及少量資料規則：`web/src/data/highlights.js`。
 - 年度總覽的英文標籤與畫布排版：`web/src/renderers/annual.js`。
 - 活動／同行朋友頁文字與大圖：`web/src/renderers/activity.js`。
 - 聖誕結尾：`web/src/renderers/christmas.js`。
@@ -101,7 +101,7 @@ npm run import:profiles -- ./profiles.csv --write
 | userName | 網頁顯示名稱 |
 | profilePhotoUrl | 完整 http/https 圖片網址 |
 | topFunniestMeetupId | Most Fun 活動文件 ID |
-| topWeirdMeetupId | Most Unusual 活動文件 ID |
+| topWeirdMeetupId | Most Weird 活動文件 ID |
 | topFancyMeetupId | Most Fancy 活動文件 ID |
 | christmasWish | 聖誕祝福；含逗號或換行時由試算表處理 CSV 引號 |
 
@@ -117,7 +117,7 @@ email 可之後補上，沒有 email 也能先備妥 profile 和排名；私人�
 
 ## 少量資料與朋友頭像
 
-少於 3 個不同見面日期時略過三個年度之最獨立頁，保留年度總覽。未填祝福時顯示「今年見面的機會不多，下次見面再約啊！」；缺照片也會顯示下次一起拍照的邀約。
+少於 3 個不同見面日期時，只顯示手動指定且活動存在的年度之最獨立頁；未指定的項目略過，年度總覽仍保留。未填祝福時顯示「今年見面的機會不多，下次見面再約啊！」；缺照片也會顯示下次一起拍照的邀約。
 
 完整 participantProfiles 僅供綁定帳號讀取。朋友頁讀取 `participantAvatars/{活動參與者名稱}`，僅包含 userName/profilePhotoUrl，別名也會建立對應。CSV 匯入自動同步；既有資料可在 `bot` 執行：
 

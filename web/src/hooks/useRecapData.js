@@ -10,9 +10,13 @@ export function useRecapData({ enabled = true, user = null } = {}) {
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const retry = () => setAttempt((value) => value + 1);
-  const data = useMemo(() => source ? buildMeetupSlides(source.items, source.options.currentParticipantNames,
-    source.options.profile, 2026, import.meta.env.VITE_RECAP_ADMIN_NAME || 'admin',
-    import.meta.env.VITE_RECAP_ADMIN_PHOTO_URL || '', source.options.companionProfile) : [], [source]);
+  const data = useMemo(() => {
+    if (!source) return [];
+    const { currentParticipantNames, profile, companionProfile, participantDisplayNames } = source.options;
+    return buildMeetupSlides(source.items, currentParticipantNames, profile, 2026,
+      import.meta.env.VITE_RECAP_ADMIN_NAME || 'admin', import.meta.env.VITE_RECAP_ADMIN_PHOTO_URL || '',
+      companionProfile, participantDisplayNames);
+  }, [source]);
 
   useEffect(() => {
     let cancelled = false;
