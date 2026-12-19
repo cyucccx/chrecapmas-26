@@ -17,3 +17,16 @@ test('long Christmas wishes wrap completely and fit above the safe bottom withou
         assert.ok(calls.some(([value]) => value === 'Christmas'));
     }
 });
+
+test('custom font text sits below the wish and participates in the viewport fit', () => {
+    const slide = { year: 2026, description: '聖誕快樂！', customFontText: 'ABC\nDEF' };
+    const plan = getSummaryLayout(context, 320, 480, slide);
+    assert.deepEqual(plan.customLines, ['ABC', 'DEF']);
+    assert.ok(plan.customTop > plan.copyTop + plan.lines.length * plan.lineHeight);
+    const calls = [];
+    const canvas = new Proxy({ ...context, fillText(text) { calls.push({ text, font: this.font }); } }, { get: (target, key) => key in target ? target[key] : () => {} });
+    drawSummary(canvas, 320, 480, slide);
+    assert.ok(calls.find(({ text, font }) => text === 'ABC' && font.includes('ChristmasIllustrations')));
+    assert.ok(calls.find(({ text, font }) => text === '聖誕快樂！' && !font.includes('ChristmasIllustrations')));
+    assert.deepEqual(getSummaryLayout(context, 320, 480, { ...slide, customFontText: '' }).customLines, []);
+});

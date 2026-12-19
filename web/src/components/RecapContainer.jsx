@@ -4,12 +4,15 @@ import { STORY_DURATION_MS } from '../utils/recapTiming.js';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { IntroSlide, StatSlide, SummarySlide, CanvasSlide, HighlightSlide, MeetingOverviewSlide } from './slides';
+import MemoryGallery from './MemoryGallery';
 
 const LONG_PRESS_DELAY = 320;
 
 const RecapContainer = ({ slides }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
+    const [memoriesOpen, setMemoriesOpen] = useState(false);
+    const shellRef = useRef(null);
     const [readyIndex, setReadyIndex] = useState(null);
     const handleSlideStatus = useCallback((index, ready) => { setReadyIndex(ready ? index : null); }, []);
     const isLoadingSlide = readyIndex !== currentIndex;
@@ -28,7 +31,7 @@ const RecapContainer = ({ slides }) => {
     const progress = useStoryProgress({
         index: currentIndex,
         duration: STORY_DURATION_MS,
-        paused: isPaused,
+        paused: isPaused || memoriesOpen,
         ready: !isLoadingSlide,
         onComplete: nextSlide,
     });
@@ -66,6 +69,14 @@ const RecapContainer = ({ slides }) => {
         setIsPaused(false);
 
         if (event.target.closest('[data-slide-control="true"]')) return;
+
+        const start = pointerStartRef.current;
+        pointerStartRef.current = null;
+        if (start && slides[currentIndex]?.type === 'summary' && !isLoadingSlide &&
+            event.clientY - start.y > 65 && Math.abs(event.clientY - start.y) > Math.abs(event.clientX - start.x) * 1.3) {
+            setMemoriesOpen(true);
+            return;
+        }
 
         if (longPressRef.current) {
             longPressRef.current = false;
@@ -119,12 +130,22 @@ const RecapContainer = ({ slides }) => {
 
     return (
         <div
+            ref={shellRef}
+            role="region"
+            aria-label="年度回顧"
+            tabIndex={0}
             className={`recap-shell ${isPaused ? 'is-paused' : ''} ${isLoadingSlide ? 'is-loading-slide' : ''}`}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
             onPointerMove={handlePointerMove}
             onPointerCancel={handlePointerCancel}
             onPointerLeave={handlePointerCancel}
+            onKeyDown={(event) => {
+                if (!memoriesOpen && !isLoadingSlide && currentData.type === 'summary' && event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setMemoriesOpen(true);
+                }
+            }}
         >
 
             {/* Story progress starts only after this page is ready. */}
@@ -150,9 +171,15 @@ const RecapContainer = ({ slides }) => {
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
                 >
-                    <SlideLoadingGate data={currentData} index={currentIndex} onStatus={handleSlideStatus}><SlideComponent data={currentData} /></SlideLoadingGate>
+                    <SlideLoadingGate data={currentData} index={currentIndex} onStatus={handleSlideStatus}>
+                        <SlideComponent data={currentData} />
+                    </SlideLoadingGate>
                 </Motion.div>
             </AnimatePresence>
+            {memoriesOpen && <MemoryGallery events={currentData.memoryEvents || []} year={currentData.year} onClose={() => {
+                setMemoriesOpen(false);
+                shellRef.current?.focus();
+            }} />}
         </div>
     );
 };

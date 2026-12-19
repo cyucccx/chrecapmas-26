@@ -6,10 +6,11 @@ export function useStoryProgress({ index, duration, paused, ready, onComplete })
     const [display, setDisplay] = useState({ index, progress: 0 });
     useEffect(() => {
         if (clock.current.index !== index) clock.current = { index, elapsed: 0, complete: false };
-        if (!ready || paused || clock.current.complete) return;
+        if ((typeof ready === 'function' ? !ready(clock.current.elapsed) : !ready) || paused || clock.current.complete) return;
         let frame;
         let previous;
         const tick = (time) => {
+            if (typeof ready === 'function' && !ready(clock.current.elapsed)) return;
             const state = advanceStoryClock(clock.current.elapsed, previous === undefined ? 0 : time - previous, duration, document.hidden);
             previous = time;
             clock.current.elapsed = state.elapsed;

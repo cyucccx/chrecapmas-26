@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'ChristmasIllustrations';
+  src: url('./assets/fonts/NoformChristmasRandomIllustrati-Regular.otf') format('opentype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 :root { font-family: var(--font-ui); line-height: 1.5; font-weight: 500; color-scheme: dark; color: var(--color-text); background: var(--color-background); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; --recap-safe-top: env(safe-area-inset-top, 0px); --recap-safe-bottom: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100svh; min-height: 100dvh; overflow: hidden; }

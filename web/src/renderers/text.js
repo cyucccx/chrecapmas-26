@@ -1,8 +1,8 @@
-import { canvasFont } from '../styles/theme.js';
+import { canvasFont, theme } from '../styles/theme.js';
 
 // Keep every word/character; wrap long words only when a column cannot fit them.
-export function wrapCanvasText(context, value, width, size = 16, weight = 650) {
-    context.font = canvasFont(size, weight);
+export function wrapCanvasText(context, value, width, size = 16, weight = 650, family = theme.fontFamily) {
+    context.font = family === theme.fontFamily ? canvasFont(size, weight) : `${weight} ${size}px ${family}`;
     const lines = [];
     for (const paragraph of String(value ?? '').split('\n')) {
         let line = '';
@@ -21,8 +21,8 @@ export function wrapCanvasText(context, value, width, size = 16, weight = 650) {
     return lines;
 }
 
-export function drawWrappedText(context, lines, x, top, { size = 16, weight = 650, color, align = 'left', lineHeight = size * 1.45 } = {}) {
-    context.font = canvasFont(size, weight);
+export function drawWrappedText(context, lines, x, top, { size = 16, weight = 650, color, align = 'left', lineHeight = size * 1.45, family = theme.fontFamily } = {}) {
+    context.font = family === theme.fontFamily ? canvasFont(size, weight) : `${weight} ${size}px ${family}`;
     context.fillStyle = color;
     context.textAlign = align;
     context.textBaseline = 'top';

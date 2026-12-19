@@ -38,6 +38,7 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
   const activityDays = {};
   const currentParticipantSet = new Set(currentParticipantNames);
   const photos = [];
+  const memoryEvents = [];
 
   items.forEach((item) => {
     const day = getMeetingDate(item);
@@ -52,8 +53,18 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       if (day) (activityDays[item.type] ||= new Set()).add(day);
     }
 
-    photos.push(...getMeetupPhotos(item, participants));
+    const eventPhotos = getMeetupPhotos(item, participants);
+    photos.push(...eventPhotos);
+    if (eventPhotos.length) memoryEvents.push({
+      id: item.id,
+      date: getMeetingDate(item) || '',
+      activity: typeof item.type === 'string' ? item.type : '',
+      description: eventPhotos[0].description,
+      photos: eventPhotos,
+    });
   });
+
+  memoryEvents.sort((a, b) => b.date.localeCompare(a.date));
 
   const topCompanion = getTopEntry(Object.fromEntries(Object.entries(companionDays).map(([name, days]) => [name, days.size])));
   const topType = getTopEntry(Object.fromEntries(Object.entries(activityDays).map(([name, days]) => [name, days.size])));
@@ -100,7 +111,8 @@ export function buildMeetupSlides(items, currentParticipantNames = [], profile =
       christmasWish: profile.christmasWish || profile.christmasWishes?.[year] || (meetingCount < 3 ? '今年見面的機會不多，下次見面再約啊！' : '謝謝你，讓這一年多了好多值得珍藏的回憶。'),
       photos: highlights.map((highlight) => highlight.photo).filter(Boolean), highlights,
     },
-    { id: 'summary', title: 'Merry Christmas', type: 'summary', year, description: '認真的計算了一整年與大家見面的時間和機會，\n發現每一次和朋友們相見的機會只會越來越少，\n謝謝大家在這一年裡豐富了我的2026，\n希望我們的2027見面次數可以打破2026！(立flag)謝謝大家陪我玩今年的聖誕RECAP，\n特意做了一頁非常適合發限動，\n希望大家喜歡的話可以發出來標註我嘿嘿嘿\n大家啊聖誕快樂哦！' },
+    // 使用新字型的獨立文字；清空 customFontText 即可隱藏。
+    { id: 'summary', title: 'Merry Christmas', type: 'summary', year, memoryEvents, customFontText: 'ABC', description: '認真的計算了一整年與大家見面的時間和機會，\n發現每一次和朋友們相見的機會只會越來越少，\n謝謝大家在這一年裡豐富了我的2026，\n希望我們的2027見面次數可以打破2026！(立flag)謝謝大家陪我玩今年的聖誕RECAP，\n特意做了一頁非常適合發限動，\n希望大家喜歡的話可以發出來標註我嘿嘿嘿\n大家啊聖誕快樂哦！' },
   ].filter(Boolean);
 }
 
