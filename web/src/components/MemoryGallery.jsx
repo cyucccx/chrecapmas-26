@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStoryProgress } from '../hooks/useStoryProgress';
-import { PHOTO_INTERVAL_MS, STORY_DURATION_MS } from '../utils/recapTiming.js';
-import { getMemoryPhotoIndex, getMemoryProgressWindow } from '../utils/memoryTiming.js';
+import { STORY_DURATION_MS } from '../utils/recapTiming.js';
+import { MEMORY_PHOTO_INTERVAL_MS, getMemoryPhotoIndex, getMemoryProgressWindow } from '../utils/memoryTiming.js';
 import { getVerticalSwipe } from '../utils/swipe.js';
 import { loadPhotoImage } from '../utils/loadPhoto.js';
 import ViewportFit from './ViewportFit';
@@ -17,7 +17,7 @@ export default function MemoryGallery({ events, year, onClose }) {
     const pointer = useRef(null);
     const galleryRef = useRef(null);
     const event = events[eventIndex];
-    const duration = Math.max(STORY_DURATION_MS, (event?.photos.length || 0) * PHOTO_INTERVAL_MS);
+    const duration = Math.max(STORY_DURATION_MS, (event?.photos.length || 0) * MEMORY_PHOTO_INTERVAL_MS);
     const nextEvent = useCallback(() => setEventIndex((current) => Math.min(events.length - 1, current + 1)), [events.length]);
     const isPhotoReady = useCallback((elapsed) => Boolean(event && loadedPhoto?.ready &&
         loadedPhoto.photo === event.photos[getMemoryPhotoIndex(elapsed, event.photos.length, duration)]), [event, loadedPhoto, duration]);

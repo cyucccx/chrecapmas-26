@@ -1,8 +1,8 @@
-import { PHOTO_INTERVAL_MS } from './recapTiming.js';
+export const MEMORY_PHOTO_INTERVAL_MS = 3000;
 
 export function getMemoryPhotoIndex(elapsed, count, duration) {
     if (!count) return 0;
-    return Math.floor(Math.max(0, Math.min(elapsed, duration - 1)) / PHOTO_INTERVAL_MS) % count;
+    return Math.floor(Math.max(0, Math.min(elapsed, duration - 1)) / MEMORY_PHOTO_INTERVAL_MS) % count;
 }
 
 // Keep the story bars legible even for a year with hundreds of events.

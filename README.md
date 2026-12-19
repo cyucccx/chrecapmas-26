@@ -47,7 +47,7 @@ Cloudflare Pages 建置根目錄為 `web`，指令 `npm run build`，輸出目�
 - 聖誕結尾：`web/src/renderers/christmas.js`。
 - P2 照片拼貼與數據：`MeetingOverviewSlide.jsx`、`styles/overview.css`。
 - 色票與字體：`styles/theme.js`；`App.css` 僅彙整樣式匯入。
-- 播放設定：`utils/recapTiming.js`。目前照片間隔 1500 ms，每頁 10000 ms。
+- 播放設定：`utils/recapTiming.js` 設定一般頁面；`utils/memoryTiming.js` 設定回憶頁照片間隔。
 
 ## 頁面與播放
 
