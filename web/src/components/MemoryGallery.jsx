@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStoryProgress } from '../hooks/useStoryProgress';
 import { PHOTO_INTERVAL_MS, STORY_DURATION_MS } from '../utils/recapTiming.js';
 import { getMemoryPhotoIndex, getMemoryProgressWindow } from '../utils/memoryTiming.js';
+import { getVerticalSwipe } from '../utils/swipe.js';
 import { loadPhotoImage } from '../utils/loadPhoto.js';
 import ViewportFit from './ViewportFit';
 import RecapImage from './photos/RecapImage';
 
-const SWIPE_DISTANCE = 65;
 const LONG_PRESS_MS = 320;
 
 export default function MemoryGallery({ events, year, onClose }) {
@@ -54,7 +54,7 @@ export default function MemoryGallery({ events, year, onClose }) {
         if (!start) return;
         const dx = e.clientX - start.x;
         const dy = e.clientY - start.y;
-        if (dy < -SWIPE_DISTANCE && Math.abs(dy) > Math.abs(dx) * 1.3) { onClose(); return; }
+        if (getVerticalSwipe(start, { x: e.clientX, y: e.clientY })) { onClose(); return; }
         if (!event) return;
         if (Math.hypot(dx, dy) > 12 || performance.now() - start.time >= LONG_PRESS_MS) return;
         if (e.clientY < 58) return;
@@ -92,6 +92,6 @@ export default function MemoryGallery({ events, year, onClose }) {
                 </article>
             </ViewportFit> : <p className="memories__empty">今年還沒有附上照片的相聚紀錄，下次見面一起拍照吧！</p>}
         </main>
-        <p className="memories__hint">向上滑返回 · 左右點擊切換 · 按住暫停</p>
+        <p className="memories__hint">上下滑返回 · 左右點擊切換 · 按住暫停</p>
     </section>;
 }

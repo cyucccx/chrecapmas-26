@@ -11,6 +11,6 @@ export default function SummarySlide({ data }) {
     return <div className="summary-stage">
         <CanvasSlide data={data} renderer={renderSummary} />
         <img className="summary-signature" src={signature} alt="Merry Christmas @cyucccx" />
-        <p className="summary-memories-hint">↓ 向下滑看回憶</p>
+        <p className="summary-memories-hint">↑ 向上滑看回憶</p>
     </div>;
 }

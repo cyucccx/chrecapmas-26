@@ -5,6 +5,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { IntroSlide, StatSlide, SummarySlide, CanvasSlide, HighlightSlide, MeetingOverviewSlide } from './slides';
 import MemoryGallery from './MemoryGallery';
+import { getVerticalSwipe } from '../utils/swipe.js';
 
 const LONG_PRESS_DELAY = 320;
 
@@ -55,6 +56,7 @@ const RecapContainer = ({ slides }) => {
         setIsPaused(true);
         longPressRef.current = false;
         pointerStartRef.current = { x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
         movedRef.current = false;
         clearPressTimer();
 
@@ -72,8 +74,8 @@ const RecapContainer = ({ slides }) => {
 
         const start = pointerStartRef.current;
         pointerStartRef.current = null;
-        if (start && slides[currentIndex]?.type === 'summary' && !isLoadingSlide &&
-            event.clientY - start.y > 65 && Math.abs(event.clientY - start.y) > Math.abs(event.clientX - start.x) * 1.3) {
+        if (slides[currentIndex]?.type === 'summary' && !isLoadingSlide &&
+            getVerticalSwipe(start, { x: event.clientX, y: event.clientY })) {
             setMemoriesOpen(true);
             return;
         }
