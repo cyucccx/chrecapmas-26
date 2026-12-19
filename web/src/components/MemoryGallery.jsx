@@ -77,7 +77,10 @@ export default function MemoryGallery({ events, year, onClose }) {
             </div>)}
         </div>}
         <header className="memories__header">
-            <div><p className="memories__kicker">OUR {year} MEMORIES</p><h2 id="memories-title">我們的每一次相聚</h2></div>
+            <div><p className="memories__kicker">OUR {year} MEMORIES</p><h2 id="memories-title">OUR MEMORY GALLERY</h2></div>
+            <button className="memories__return" type="button" onClick={onClose} aria-label="返回最後一頁">
+                <svg className="memory-chevron memory-chevron--up" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 3.5 12 10.5 22 3.5" /></svg>
+            </button>
         </header>
         <main className="memories__body">
             {event ? <ViewportFit>
@@ -92,6 +95,5 @@ export default function MemoryGallery({ events, year, onClose }) {
                 </article>
             </ViewportFit> : <p className="memories__empty">今年還沒有附上照片的相聚紀錄，下次見面一起拍照吧！</p>}
         </main>
-        <p className="memories__hint">上下滑返回 · 左右點擊切換 · 按住暫停</p>
     </section>;
 }

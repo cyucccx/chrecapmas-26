@@ -5,7 +5,6 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { IntroSlide, StatSlide, SummarySlide, CanvasSlide, HighlightSlide, MeetingOverviewSlide } from './slides';
 import MemoryGallery from './MemoryGallery';
-import { getVerticalSwipe } from '../utils/swipe.js';
 
 const LONG_PRESS_DELAY = 320;
 
@@ -14,6 +13,7 @@ const RecapContainer = ({ slides }) => {
     const [isPaused, setIsPaused] = useState(false);
     const [memoriesOpen, setMemoriesOpen] = useState(false);
     const shellRef = useRef(null);
+    const memoriesTriggerRef = useRef(null);
     const [readyIndex, setReadyIndex] = useState(null);
     const handleSlideStatus = useCallback((index, ready) => { setReadyIndex(ready ? index : null); }, []);
     const isLoadingSlide = readyIndex !== currentIndex;
@@ -72,13 +72,7 @@ const RecapContainer = ({ slides }) => {
 
         if (event.target.closest('[data-slide-control="true"]')) return;
 
-        const start = pointerStartRef.current;
         pointerStartRef.current = null;
-        if (slides[currentIndex]?.type === 'summary' && !isLoadingSlide &&
-            getVerticalSwipe(start, { x: event.clientX, y: event.clientY })) {
-            setMemoriesOpen(true);
-            return;
-        }
 
         if (longPressRef.current) {
             longPressRef.current = false;
@@ -174,13 +168,16 @@ const RecapContainer = ({ slides }) => {
                     transition={{ duration: 0.2 }}
                 >
                     <SlideLoadingGate data={currentData} index={currentIndex} onStatus={handleSlideStatus}>
-                        <SlideComponent data={currentData} />
+                        <SlideComponent data={currentData} onOpenMemories={(event) => {
+                            memoriesTriggerRef.current = event.currentTarget;
+                            setMemoriesOpen(true);
+                        }} />
                     </SlideLoadingGate>
                 </Motion.div>
             </AnimatePresence>
             {memoriesOpen && <MemoryGallery events={currentData.memoryEvents || []} year={currentData.year} onClose={() => {
                 setMemoriesOpen(false);
-                shellRef.current?.focus();
+                (memoriesTriggerRef.current || shellRef.current)?.focus();
             }} />}
         </div>
     );
