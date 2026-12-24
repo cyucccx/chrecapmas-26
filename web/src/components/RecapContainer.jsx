@@ -97,7 +97,6 @@ const RecapContainer = ({ slides }) => {
         if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
             movedRef.current = true;
             clearPressTimer();
-            setIsPaused(false);
         }
     };
 

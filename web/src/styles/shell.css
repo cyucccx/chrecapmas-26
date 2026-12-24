@@ -12,7 +12,8 @@
 .auth-error, .app-state--error { color: #f3b8b4; }
 .auth-error { margin-top: 16px; }
 .recap-shell { overflow: hidden; touch-action: none; user-select: none; }
-.stage-lines { position: absolute; top: calc(var(--recap-safe-top) + 14px); left: 14px; right: 14px; z-index: 5; display: flex; gap: 6px; }
+.stage-lines { position: absolute; top: calc(var(--recap-safe-top) + 14px); left: 14px; right: 14px; z-index: 5; display: flex; gap: 6px; transition: opacity .15s ease; }
+.recap-shell.is-paused > .stage-lines { opacity: 0; }
 .stage-line { flex: 1; height: 3px; overflow: hidden; border-radius: 999px; background: #fff0d633; }
 .stage-line__fill { height: 100%; width: 0; border-radius: inherit; background: var(--color-text); }
 .stage-line.is-complete .stage-line__fill { width: 100%; }

@@ -63,7 +63,7 @@ export default function MemoryGallery({ events, year, onClose }) {
     };
     const cancelPointer = () => { pointer.current = null; setIsPaused(false); };
 
-    return <section ref={galleryRef} tabIndex={-1} className="memories" role="dialog" aria-modal="true" aria-labelledby="memories-title"
+    return <section ref={galleryRef} tabIndex={-1} className={`memories${isPaused ? ' is-paused' : ''}`} role="dialog" aria-modal="true" aria-labelledby="memories-title"
         data-slide-control="true" onPointerDown={handlePointerDown} onPointerUp={handlePointerUp}
         onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer}
         onKeyDown={(e) => {
@@ -91,7 +91,7 @@ export default function MemoryGallery({ events, year, onClose }) {
                             ? <div className="photo-placeholder" role="status">照片暫時無法載入，正在重試…</div>
                             : <RecapImage photo={photo} />}
                     </div>
-                    <p className="memories__description">{event.description || '這次相聚的故事，就留在照片裡。'}</p>
+                    <p className="memories__description">{event.description || ''}</p>
                 </article>
             </ViewportFit> : <p className="memories__empty">今年還沒有附上照片的相聚紀錄，下次見面一起拍照吧！</p>}
         </main>
