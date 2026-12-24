@@ -101,9 +101,11 @@ export function useAuth() {
         err.code === 'auth/unauthorized-domain'
           ? 'This domain is not authorized in Firebase Authentication. Add it in Firebase Console > Authentication > Settings > Authorized domains.'
           : err.code === 'auth/popup-blocked'
-            ? 'The browser blocked the Google sign-in popup. Allow popups for this site and try again.'
+            ? '瀏覽器擋住了 Google 登入視窗。請允許彈出式視窗，或使用手機瀏覽器重新開啟網站。'
             : err.code === 'auth/popup-closed-by-user'
-              ? 'Google sign-in was closed before it completed.'
+              ? 'Google 登入視窗已關閉。請回到網站重新登入，並在同一個瀏覽器完成驗證。'
+          : err.code === 'auth/web-storage-unsupported' || err.code === 'auth/operation-not-supported-in-this-environment'
+            ? '目前的瀏覽器無法完成登入。請使用 Chrome 或 Safari 開啟網站後再試一次。'
           : err.message || 'Failed to sign in.',
       );
     }

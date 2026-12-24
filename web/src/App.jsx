@@ -2,6 +2,7 @@ import { LogIn, LogOut } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
 import { useRecapData } from './hooks/useRecapData'
 import RecapContainer from './components/RecapContainer'
+import { getExternalBrowserUrl, isLineInAppBrowser } from './utils/browserContext'
 import './App.css'
 
 function App() {
@@ -21,16 +22,25 @@ function App() {
   if (authLoading) return <div className="app-state">Checking your session...</div>;
 
   if (!user) {
+    const lineInApp = isLineInAppBrowser(navigator.userAgent);
     return (
       <main className="auth-screen">
         <section className="auth-panel">
           <p className="auth-kicker">chRECAPmas 2026</p>
           <h1 className="auth-title">Sign in to open your chRECAPmas</h1>
-          <p className="auth-copy">請使用 Google 驗證身份。</p>
-          <button className="auth-button" type="button" onClick={signIn}>
-            <LogIn size={20} aria-hidden="true" />
-            Continue with Google
-          </button>
+          {lineInApp ? <>
+            <p className="auth-copy">請先用手機瀏覽器開啟，再使用 Google 登入，才能順利完成驗證。</p>
+            <a className="auth-button" href={getExternalBrowserUrl(window.location.href)}>
+              在瀏覽器開啟
+            </a>
+            <p className="auth-copy">如果沒有自動開啟，請點右上角選單，選擇「用其他應用程式開啟」或「在瀏覽器中開啟」。</p>
+          </> : <>
+            <p className="auth-copy">請使用 Google 驗證身份。</p>
+            <button className="auth-button" type="button" onClick={signIn}>
+              <LogIn size={20} aria-hidden="true" />
+              Continue with Google
+            </button>
+          </>}
           {authError && <p className="auth-error">{authError}</p>}
         </section>
       </main>

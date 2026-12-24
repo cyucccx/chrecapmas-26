@@ -7,7 +7,7 @@
 .auth-kicker { margin-bottom: 16px; }
 .auth-title { font-size: clamp(30px, 7vw, 48px); line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
 .auth-copy { margin-top: 20px; color: var(--color-muted); font-size: 16px; line-height: 1.7; }
-.auth-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; margin-top: 24px; background: var(--color-text); color: var(--color-background); font-weight: 700; }
+.auth-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; margin-top: 24px; padding: .6em 1.2em; border-radius: 8px; background: var(--color-text); color: var(--color-background); font-weight: 700; text-decoration: none; }
 .auth-button--secondary { background: var(--color-surface); color: var(--color-text); border-color: #edcc8d44; }
 .auth-error, .app-state--error { color: #f3b8b4; }
 .auth-error { margin-top: 16px; }
